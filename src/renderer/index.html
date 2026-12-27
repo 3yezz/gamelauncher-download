@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' file: https: data: wall:; media-src wall:; frame-src wall:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>Game Launcher</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Fond : dégradé et formes ; sur l'accueil, l'image du jeu choisi par-dessus (deux calques en fondu) -->
+  <div id="bg">
+    <svg id="shapes" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"></svg>
+    <div class="hero"></div><div class="hero"></div>
+    <div id="wall"></div>
+    <div class="shade"></div>
+  </div>
+  <div id="drag"></div>
+
+  <!-- Tuiles des jeux : rangée sur l'accueil, grille dans les autres onglets -->
+  <div id="stage"><div id="shelf"></div></div>
+
+  <!-- Flou quand on inspecte un boîtier -->
+  <div id="dim"></div>
+
+  <!-- Boîtier inspecté -->
+  <div id="focus" class="stage"><div class="world" id="focus-world"></div></div>
+
+  <div id="flash"></div>
+
+  <!-- Accueil : barre du haut -->
+  <header class="topbar">
+    <div class="brand"><span class="logo" data-ico="gamepad"></span><div><b>Game Launcher</b><small id="count"></small></div></div>
+    <nav class="topnav" id="topnav">
+      <button data-do="lib" data-ico="books" title="Tous les jeux"></button>
+      <button data-do="consoles" data-ico="console" title="Mes consoles Xbox"></button>
+      <button data-do="recap" data-ico="trophy" title="Le récap de votre année"></button>
+      <button data-do="search" data-ico="search" title="Rechercher un jeu (F)"></button>
+      <button data-do="refresh" data-ico="refresh" title="Rafraîchir la liste des jeux (F5)"></button>
+      <button data-do="menu" data-ico="gear" title="Paramètres (M)"></button>
+    </nav>
+    <div class="status"><button id="btn-fs" title="Plein écran (F11)" data-ico="expand"></button><span id="clock"></span></div>
+  </header>
+  <!-- Accueil : cartes sous les jeux -->
+  <div class="cards" id="cards">
+    <button class="card c1" data-do="consoles"><i data-ico="console"></i><b>Mes consoles Xbox</b><small>Jouer à distance</small></button>
+    <button class="card c2" data-do="cloud"><i data-ico="cloud"></i><b>Cloud Gaming</b><small>Rien à installer</small></button>
+    <button class="card c3" data-do="shuffle"><i data-ico="shuffle"></i><b>Au hasard</b><small>Laissez le lanceur choisir</small></button>
+    <button class="card c4" data-do="add"><i data-ico="plus"></i><b>Ajouter des jeux</b><small>Exécutable, lien, dossier</small></button>
+  </div>
+  <!-- Autres onglets : barre latérale et titre de la page -->
+  <nav class="side" id="tabs"></nav>
+  <h2 class="section" id="section"></h2>
+
+  <div class="empty hidden" id="empty">
+    <div class="ghost-tile" data-ico="gamepad"></div>
+    <h2>Aucun jeu ici</h2>
+    <p>Ouvrez le menu pour ajouter un jeu ou scanner Steam / Epic / Xbox.</p>
+  </div>
+
+  <div class="caption" id="caption">
+    <div class="state" id="cap-state"></div>
+    <h1 id="cap-title"></h1>
+    <div class="sub" id="cap-sub"></div>
+  </div>
+
+  <!-- Recherche (clavier virtuel quand on joue à la manette) -->
+  <div class="search hidden" id="search">
+    <div class="search-bar">
+      <span class="search-ico" data-ico="search"></span>
+      <input id="search-input" placeholder="Rechercher un jeu…" spellcheck="false" autocomplete="off" />
+      <span id="search-count"></span>
+    </div>
+  </div>
+  <div class="osk hidden" id="osk"></div>
+
+  <footer class="hints" id="hints"></footer>
+
+  <!-- Menu -->
+  <aside class="menu hidden" id="menu">
+    <nav id="set-nav" aria-label="Catégories"></nav>
+    <h3>Menu</h3>
+    <div id="menu-items"></div>
+  </aside>
+
+  <!-- Notice -->
+  <div class="booklet-view hidden" id="booklet">
+    <div class="book">
+      <div class="page left" id="bk-left"></div>
+      <div class="page right" id="bk-right"></div>
+    </div>
+  </div>
+
+  <!-- Ajout / édition -->
+  <div class="modal hidden" id="modal">
+    <form class="modal-box" id="form">
+      <h3 id="modal-title">Ajouter un jeu</h3>
+      <label>Nom<input name="name" placeholder="Trouvé automatiquement depuis le lien si vide" /></label>
+      <label>Exécutable
+        <div class="row"><input name="exePath" placeholder="C:\Jeux\MonJeu\jeu.exe" /><button type="button" class="btn ghost" data-pick="exePath">Parcourir</button></div>
+      </label>
+      <label>… ou lien du jeu
+        <div class="row"><input name="link" placeholder="https://www.xbox.com/fr-FR/play/launch/…  ·  steam://rungameid/…  ·  https://…" /><button type="button" class="btn ghost" id="paste-link">Coller</button></div>
+        <small class="field-help">Cloud Gaming xbox.com, jeu sur navigateur, steam://, com.epicgames.launcher://, uplay://, msxbox://…</small>
+      </label>
+      <label class="link-open">Ouvrir le lien dans
+        <select name="linkOpen">
+          <option value="auto">Automatique (conseillé)</option>
+          <option value="launcher">La fenêtre du lanceur</option>
+          <option value="browser">Le navigateur</option>
+        </select>
+        <small class="field-help">Automatique : les liens Cloud xbox.com suivent le réglage « Ouvrir le Cloud Gaming dans » (Paramètres › Xbox et Cloud Gaming), les autres s'ouvrent dans le navigateur.</small>
+      </label>
+      <label>Arguments<input name="args" placeholder="-fullscreen" /></label>
+      <label>Jaquette (portrait)
+        <div class="row"><input name="cover" placeholder="Fichier ou URL" /><button type="button" class="btn ghost" data-pick="cover">Parcourir</button></div>
+      </label>
+      <label>Image de fond / notice (paysage)
+        <div class="row"><input name="hero" placeholder="Fichier ou URL" /><button type="button" class="btn ghost" data-pick="hero">Parcourir</button></div>
+      </label>
+      <label class="color-row">Couleur du boîtier <input type="color" name="caseColor" value="#e1251b" /></label>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="modal-cancel">Annuler</button>
+        <button type="submit" class="btn primary">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Confirmation -->
+  <div class="confirm hidden" id="confirm">
+    <div class="confirm-box">
+      <h3 id="confirm-title"></h3>
+      <p id="confirm-text"></p>
+      <input id="confirm-input" class="hidden" spellcheck="false" autocomplete="off" />
+      <div class="confirm-actions">
+        <button class="btn ghost" id="confirm-cancel"></button>
+        <button class="btn danger" id="confirm-ok"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Attente d'une touche (commandes des émulateurs) -->
+  <div class="confirm hidden" id="capture">
+    <div class="confirm-box capture-box">
+      <h3 id="capture-title"></h3>
+      <div class="capture-icon"><span data-ico="keyboard"></span> <span data-ico="gamepad"></span></div>
+      <p>Appuyez sur une touche du clavier ou un bouton de la manette…</p>
+      <p class="capture-help">Suppr : effacer · Échap : annuler</p>
+      <div class="capture-track"><div id="capture-bar"></div></div>
+    </div>
+  </div>
+
+  <!-- Choix de jaquette -->
+  <div class="picker hidden" id="picker">
+    <div class="picker-box">
+      <h3 id="picker-title"></h3>
+      <div class="picker-games" id="picker-games"></div>
+      <div class="picker-grid" id="picker-grid"></div>
+    </div>
+  </div>
+
+  <!-- Consoles Xbox : jouer à distance (consoles.js) -->
+  <div class="consoles hidden" id="consoles" aria-label="Mes consoles Xbox">
+    <svg width="0" height="0" style="position:absolute"><defs>
+      <linearGradient id="cx-dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a5c68"/><stop offset=".35" stop-color="#3f3f46"/><stop offset="1" stop-color="#333237"/></linearGradient>
+      <linearGradient id="cx-slab" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3b3b3e"/><stop offset="1" stop-color="#1c1c1e"/></linearGradient>
+      <linearGradient id="cx-light" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f5f7"/><stop offset="1" stop-color="#c9cbd1"/></linearGradient>
+    </defs></svg>
+
+    <div id="cs-list"></div>
+  </div>
+
+  <!-- Récap de l'année (recap.js) -->
+  <div class="recap hidden" id="recap">
+    <div id="rc-bg"></div>
+    <div id="rc-intro"></div>
+    <div id="rc-player" role="region" aria-label="Le récap de votre année"></div>
+  </div>
+
+  <!-- Fiche du jeu, avant de le lancer (sheet.js) -->
+  <div class="sheet hidden" id="sheet">
+    <div id="sheet-panel"><div id="sheet-bg"></div><div id="sheet-box"></div></div>
+    <div id="sheet-view" class="hidden"><img alt=""></div>
+  </div>
+
+  <!-- Écran de lancement d'un jeu (launch.js) -->
+  <div class="launch hidden" id="launch" role="status">
+    <div id="ln-bg"></div>
+    <span class="ln-logo" data-ico="gamepad"></span>
+    <div class="ln-foot">
+      <div><h1 id="ln-title"></h1><p id="ln-text"></p></div>
+      <div id="ln-time"></div>
+      <div class="ln-bar"><i></i></div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="icons.js"></script>
+  <script src="app.js"></script>
+  <script src="sheet.js"></script>
+  <script src="consoles.js"></script>
+  <script src="recap.js"></script>
+  <script src="settings.js"></script>
+  <script src="launch.js"></script>
+  <script src="wallpaper.js"></script>
+</body>
+</html>

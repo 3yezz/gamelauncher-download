@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>Barre de jeu</title>
+  <style>
+    html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
+    #bar {
+      display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; white-space: nowrap;
+      border-radius: 99px; background: #0b0d10f2; box-shadow: inset 0 0 0 1px #ffffff1f;
+      opacity: 0; transform: translateY(-8px); transition: opacity .2s, transform .2s;
+    }
+    #bar.on { opacity: 1; transform: none; }
+    button {
+      display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
+      background: none; color: #c9ced6; font-size: 16px; cursor: pointer; transition: background .15s, color .15s;
+    }
+    button:hover, button:focus-visible { background: #ffffff1f; color: #fff; outline: 0; }
+    button.active { background: #ffffff24; color: #fff; }
+    button:disabled { opacity: .35; pointer-events: none; }
+    button.done { color: #2fdc73; }
+    button[data-act="launcher"] { color: #fff; font-size: 20px; }
+    button[data-act="launcher"] { position: relative; }
+    button[data-pad]:not([data-pad=""])::after { content: ''; position: absolute; right: 2px; bottom: 3px; width: 7px; height: 7px; border-radius: 50%; background: #aaa; }
+    button[data-pad="idle"]::after { background: #2fdc73 !important; }
+    button[data-pad="missing"]::after { background: #ffae36 !important; }
+    button[data-pad="pressed"]::after { background: #fff !important; box-shadow: 0 0 8px #2fdc73; }
+    button[data-act="close"]:hover { background: #e5384f; color: #fff; }
+    i { width: 1px; height: 18px; margin: 0 5px; background: #ffffff26; }
+    #dot { width: 10px; height: 10px; margin: 0 9px; border-radius: 50%; background: #f2b90f; }
+    #dot.ok { background: #2fdc73; box-shadow: 0 0 8px #2fdc7399; }
+    #dot.error { background: #f0445a; }
+    .svg-ico { width: 1.2em; height: 1.2em; pointer-events: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+</head>
+<body>
+  <div id="bar">
+    <button data-act="launcher" data-ico="gamepad" title="Revenir au lanceur (le jeu reste ouvert)"></button>
+    <i></i>
+    <button data-act="consoles" data-ico="tv" title="Ouvrir une autre console (menu du lanceur)"></button>
+    <button data-act="tile" data-ico="grid" title="Mosaïque : tous les streams côte à côte" disabled></button>
+    <button data-act="mute" data-ico="sound" title="Couper le son"></button>
+    <button data-act="capture" data-ico="camera" title="Capture d'écran (dossier Images › Game Launcher)"></button>
+    <button data-act="reload" data-ico="refresh" title="Recharger la page"></button>
+    <i></i>
+    <button data-act="discreet" data-ico="eye" title=""></button>
+    <span id="dot"></span>
+    <i></i>
+    <button data-act="minimize" data-ico="minus" title="Réduire"></button>
+    <button data-act="fullscreen" data-ico="expand" title="Plein écran (F11)"></button>
+    <button data-act="close" data-ico="close" title="Quitter (Ctrl+W)"></button>
+  </div>
+  <script src="icons.js"></script>
+  <script src="cloudbar.js"></script>
+</body>
+</html>
