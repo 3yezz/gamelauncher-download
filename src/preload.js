@@ -83,5 +83,11 @@ contextBridge.exposeInMainWorld('launcher', {
   consolePower: (what) => ipcRenderer.invoke('console:power', what),
   onFullscreen: (cb) => ipcRenderer.on('window:fullscreen', (_e, on) => cb(on)),
   browserDefault: () => ipcRenderer.invoke('browser:default'),
+  hasBattery: () => ipcRenderer.invoke('sys:hasBattery'),
+  updateGet: () => ipcRenderer.invoke('update:get'),
+  updateCheck: () => ipcRenderer.invoke('update:check'),
+  updateDownload: () => ipcRenderer.invoke('update:download'),
+  updateInstall: () => ipcRenderer.invoke('update:install'),
+  onUpdateState: (cb) => ipcRenderer.on('update:state', (_e, s) => cb(s)),
   onUpdate: (cb) => ipcRenderer.on('update:status', (_e, msg) => cb(msg)),
 });

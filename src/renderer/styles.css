@@ -278,6 +278,13 @@ body.inspecting #focus { pointer-events: auto; }
 .topnav button:hover, .status button:hover { background: #3a3e47e0; }
 .topnav .foc, .status .foc { box-shadow: var(--ring); background: #2a2d35; }
 .status { position: absolute; right: 0; display: flex; align-items: center; gap: calc(var(--u) * 22); font-weight: 600; font-size: max(15px, calc(var(--u) * 25)); }
+#batt { display: flex; align-items: center; gap: calc(var(--u) * 8); }
+#batt[hidden] { display: none; }
+#batt .cell { position: relative; display: block; width: max(22px, calc(var(--u) * 34)); height: max(11px, calc(var(--u) * 17)); border: 2px solid currentColor; border-radius: 4px; padding: 2px; }
+#batt .cell::after { content: ''; position: absolute; right: -5px; top: 30%; width: 3px; height: 40%; background: currentColor; border-radius: 0 2px 2px 0; }
+#batt .cell i { display: block; height: 100%; background: currentColor; border-radius: 1px; }
+#batt.low { color: #ff6b6b; }
+#batt.charging .cell i { background: #5fd38a; }
 .cards {
   position: fixed; z-index: 3; left: calc(var(--u) * 110); right: calc(var(--u) * 110); bottom: 64px; height: calc(var(--u) * 210);
   display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 36);

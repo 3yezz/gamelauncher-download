@@ -1109,7 +1109,27 @@ function libraryItems() {
     removed && { icon: 'undo', label: 'Restaurer les jeux retirés', status: `${removed} jeu${removed > 1 ? 'x' : ''} retiré${removed > 1 ? 's' : ''}`, act: restoreRemoved },
   ].filter(Boolean);
 }
-function launcherItems() {
+// ---- Mise à jour de Game Launcher (updater.js) ----
+S.update = { status: 'idle' };
+api.updateGet().then((s) => { S.update = s || S.update; });
+api.onUpdateState((s) => {
+  S.update = s;
+  if (S.overlay === 'menu' && S.menuPage === 'set:general') renderMenu();
+});
+function updateItem() {
+  const u = S.update, cur = u.current ? `Version installée : ${u.current}` : '';
+  const item = (label, desc, act, value) => ({ icon: 'refresh', label, desc, value, act: act || (() => {}), keep: true });
+  switch (u.status) {
+    case 'dev': return item('Mises à jour', 'Indisponibles en mode développement');
+    case 'checking': return item('Recherche d’une mise à jour…', cur);
+    case 'none': return item('Game Launcher est à jour', `${cur} · A pour vérifier à nouveau`, () => api.updateCheck());
+    case 'available': return item(`Installer la version ${u.version}`, `${cur} · Téléchargée puis installée au redémarrage de Game Launcher`, () => api.updateDownload(), 'Nouveau');
+    case 'downloading': return item(`Téléchargement de la version ${u.version}…`, u.percent != null ? `${u.percent} %` : cur);
+    case 'ready': return item(`Redémarrer pour installer la version ${u.version}`, `${cur} · Game Launcher se ferme puis revient à jour`, () => api.updateInstall(), 'Prêt');
+    case 'error': return item('Rechercher une mise à jour', `Échec : ${u.error || 'erreur inconnue'}`, () => api.updateCheck());
+    default: return item('Rechercher une mise à jour', cur, () => api.updateCheck());
+  }
+}function launcherItems() {
   return [
     { icon: 'trophy', label: 'Le récap de votre année', desc: 'Vos jeux, votre temps de jeu, vos goûts', arrow: true, act: () => openRecap() },
     { icon: 'gamepad', label: 'Mes consoles Xbox', desc: 'Jouer à distance sur le réseau local', arrow: true, act: () => openConsoles() },
@@ -1230,6 +1250,8 @@ function settingsCatItems(cat) {
     account: accountItems(),
     general: [
       ...launcherItems(),
+      { section: 'Mise à jour' },
+      updateItem(),
       { section: 'Affichage' },
       !S.consoleMode && { label: 'Plein écran', desc: 'Raccourci : F11', toggle: document.body.classList.contains('fullscreen'), act: toggleFullscreen, keep: true },
       !S.consoleMode && !api.isMac && { label: 'Navigateur par défaut', desc: 'Ouvrir les liens web dans Game Launcher (réglage Windows)', act: () => api.browserDefault() },
@@ -2529,7 +2551,22 @@ function fitScale() {
   document.documentElement.style.setProperty('--k', clamp(innerHeight / 880, 0.55, 1.35));
   document.documentElement.style.setProperty('--u', S.u + 'px');
 }
-function tickClock() {
+async function initBattery() {
+  if (!navigator.getBattery || !(await api.hasBattery().catch(() => false))) return;
+  const b = await navigator.getBattery();
+  const el = $('#batt');
+  const show = () => {
+    const pct = Math.round(b.level * 100);
+    el.hidden = false;
+    el.classList.toggle('charging', b.charging);
+    el.classList.toggle('low', !b.charging && pct <= 20);
+    el.querySelector('.cell i').style.width = pct + '%';
+    el.querySelector('b').textContent = pct + ' %';
+    el.title = b.charging ? `Batterie ${pct} % (en charge)` : `Batterie ${pct} %`;
+  };
+  for (const ev of ['levelchange', 'chargingchange']) b.addEventListener(ev, show);
+  show();
+}function tickClock() {
   $('#clock').textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 }
 window.addEventListener('resize', () => { fitScale(); if (S.mode === 'shelf') renderShelf(); });
@@ -2555,6 +2592,7 @@ api.onStatus(({ id, running, playtime, error }) => {
   fitScale();
   tickClock();
   setInterval(tickClock, 15000);
+  initBattery();
   const [games, running, settings] = await Promise.all([api.list(), api.running(), api.getSettings()]);
   S.games = games;
   S.running = new Set(running);

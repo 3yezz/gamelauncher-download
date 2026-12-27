@@ -2400,6 +2400,11 @@ app.on('second-instance', (_e, argv) => {
   if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 });
 ipcMain.handle('browser:default', () => browser.openDefaultSettings());
+// Batterie présente ? (le niveau vient de navigator.getBattery, qui ne distingue pas un PC fixe d'un portable chargé)
+ipcMain.handle('sys:hasBattery', () => new Promise((res) => {
+  if (process.platform === 'darwin') return execFile('pmset', ['-g', 'batt'], (e, out) => res(!e && /InternalBattery/.test(out)));
+  execFile('powershell', ['-NoProfile', '-Command', '@(Get-CimInstance Win32_Battery).Count'], { windowsHide: true }, (e, out) => res(!e && parseInt(out, 10) > 0));
+}));
 
 // ---------- Fenêtre ----------
 function createWindow() {
@@ -2484,14 +2489,27 @@ app.on('window-all-closed', () => app.quit());
 
 // ----- Mises à jour automatiques : Releases GitHub, pour les copies installées avec l'installateur -----
 // (la copie de la console est déployée à part : pas de mise à jour automatique en mode console)
+// Mises à jour (updater.js) : état envoyé à la page Paramètres › Lanceur, annonce par un message
+const updater = require('./updater');
 function checkUpdates() {
-  if (!app.isPackaged || consoleMode) return;
-  let updater;
-  try { ({ autoUpdater: updater } = require('electron-updater')); } catch { return; }
-  updater.autoInstallOnAppQuit = true;
-  updater.on('update-downloaded', (info) => {
-    if (win && !win.isDestroyed()) win.webContents.send('update:status', `Mise à jour ${info.version} prête : elle s'installera à la fermeture du lanceur`);
+  const say = (m) => { if (win && !win.isDestroyed()) win.webContents.send('update:status', m); };
+  let last = '';
+  updater.init({
+    consoleMode,
+    onState: (s) => {
+      if (win && !win.isDestroyed()) win.webContents.send('update:state', s);
+      const key = s.status + s.version;
+      if (key === last) return;
+      last = key;
+      if (s.status === 'ready' && !consoleMode) say(`Mise à jour ${s.version} prête : elle s'installera à la fermeture du lanceur (Paramètres › Lanceur pour l'installer maintenant)`);
+      if (s.status === 'available' && consoleMode) say(`Game Launcher ${s.version} est disponible : Paramètres › Lanceur › Mise à jour`);
+    },
   });
-  updater.on('error', (e) => console.error('mise à jour :', e?.message || e));
-  updater.checkForUpdates().catch(() => {});
 }
+ipcMain.handle('update:get', () => updater.state);
+ipcMain.handle('update:check', () => updater.check());
+ipcMain.handle('update:download', () => updater.download());
+ipcMain.handle('update:install', (event) => {
+  if (event.sender !== win?.webContents) return false;
+  return updater.install((code) => { consoleExit = code; app.quit(); });
+});
