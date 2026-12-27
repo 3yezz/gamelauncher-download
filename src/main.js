@@ -7,6 +7,7 @@ const { pathToFileURL } = require('url');
 
 const isMac = process.platform === 'darwin';
 const mac = require('./mac');
+const browser = require('./browser');
 let win;
 const DATA_FILE = () => path.join(app.getPath('userData'), 'library.json');
 const COVERS_DIR = () => path.join(app.getPath('userData'), 'covers');
@@ -2383,6 +2384,23 @@ ipcMain.handle('console:power', (event, what) => {
 // après les fermetures normales (flux en cours, connexion…), on sort avec le code de l'action
 app.on('quit', () => { if (consoleExit) app.exit(consoleExit); });
 
+// ---------- Navigateur par défaut (browser.js) et instance unique ----------
+// Un lien web reçu au lancement ouvre seulement la fenêtre navigateur si le lanceur n'est pas déjà ouvert ; s'il
+// l'est, le lien (ou un second lancement) lui est passé et ce processus s'arrête.
+const startUrl = browser.urlFrom(process.argv);
+const browserOnly = !!startUrl && !consoleMode && !cloudLinkFrom(startUrl);
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) app.quit();
+else if (browserOnly) app.releaseSingleInstanceLock(); // le lanceur pourra s'ouvrir normalement pendant ce temps
+app.on('second-instance', (_e, argv) => {
+  const url = browser.urlFrom(argv);
+  const cloud = url && cloudLinkFrom(url);
+  if (cloud && win && !win.isDestroyed()) return openCloudWindow(cloud);
+  if (url) return browser.openBrowser(url);
+  if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+});
+ipcMain.handle('browser:default', () => browser.openDefaultSettings());
+
 // ---------- Fenêtre ----------
 function createWindow() {
   win = new BrowserWindow({
@@ -2440,6 +2458,9 @@ app.on('activate', () => {
   if (isMac && win && !win.isDestroyed() && !BrowserWindow.getAllWindows().some(w => w.isVisible() && !w.isMinimized())) showLauncher();
 });
 app.whenReady().then(() => {
+  if (!gotLock) return;
+  browser.registerBrowser();
+  if (browserOnly) return browser.openBrowser(startUrl);
   library = loadLibrary();
   protocol.handle('wall', wallpaper.handle);
   // les jeux Switch 2 sont ajoutés automatiquement à chaque démarrage

@@ -1012,7 +1012,6 @@ function menuItems() {
 function powerItems() {
   return [
     { icon: 'user', label: 'Changer de profil', desc: 'Retour à « Qui joue aujourd’hui ? »', act: () => api.consolePower('profiles') },
-    { icon: 'back', label: 'Menu de la console', desc: 'Bureau Windows, relancer Game Launcher', act: () => window.close() },
     { icon: 'refresh', label: 'Redémarrer', desc: 'Revient au menu de démarrage (Boot Selector)', act: () => api.consolePower('reboot') },
     { icon: 'power', label: 'Éteindre', danger: true, act: () => api.consolePower('off') },
   ];
@@ -1233,6 +1232,7 @@ function settingsCatItems(cat) {
       ...launcherItems(),
       { section: 'Affichage' },
       !S.consoleMode && { label: 'Plein écran', desc: 'Raccourci : F11', toggle: document.body.classList.contains('fullscreen'), act: toggleFullscreen, keep: true },
+      !S.consoleMode && !api.isMac && { label: 'Navigateur par défaut', desc: 'Ouvrir les liens web dans Game Launcher (réglage Windows)', act: () => api.browserDefault() },
       { label: 'Réduire le lanceur pendant le jeu', desc: 'Le lanceur se met de côté quand un jeu démarre', toggle: st.minimizeOnLaunch !== false, act: toggleMinimize, keep: true },
       ...(S.consoleMode ? [{ section: 'Console' }, ...powerItems()] : [{ section: 'Fermer' }, { icon: 'power', label: 'Quitter Game Launcher', act: () => window.close() }]),
     ],
