@@ -828,3 +828,22 @@ body.wall-on.wall-all:not(.home) .shade { opacity: .8; }
 }
 #power .pw-tile:hover, #power .pw-close:hover { background: #4b4f58; }
 #power .foc { background: #4b4f58; box-shadow: var(--ring); }
+
+/* ---------- Explorateur de fichiers intégré (files.js), au style des Paramètres ---------- */
+#files.menu.setpage { z-index: 70; }
+body.files-on .hints { z-index: 72; }
+#files .fx-nav { position: absolute; left: 0; top: 0; bottom: 0; width: var(--nav); box-sizing: border-box; display: flex; flex-direction: column; gap: max(4px, calc(var(--u) * 10)); padding: max(26px, calc(var(--u) * 50)) max(12px, calc(var(--u) * 22)) 62px; background: #131416; overflow-y: auto; }
+#files .fx-nav::-webkit-scrollbar { width: 0; }
+#files .fx-nav button { flex: none; display: flex; align-items: center; gap: 12px; padding: max(9px, calc(var(--u) * 17)) max(10px, calc(var(--u) * 16)); border: 0; border-radius: 7px; background: none; color: #a9adb5; text-align: left; font-size: max(14px, calc(var(--u) * 20)); font-weight: 600; cursor: pointer; }
+#files .fx-nav button:hover { background: #ffffff0d; color: #fff; }
+#files .fx-nav button.cur { background: #26282b; color: #fff; }
+#files .fx-nav button.foc { box-shadow: 0 0 0 2px #050607, 0 0 0 4px #fff, 0 0 14px 3px #ffffff59; color: #fff; }
+#files .fx-nav .set-close { margin-top: auto; }
+#files .fx-path { margin: 0 8px max(10px, calc(var(--u) * 18)); font-size: max(13px, calc(var(--u) * 17)); color: #a9adb5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 1180px; }
+#files h3, #files .fx-list { width: 100%; max-width: 1180px; box-sizing: border-box; }
+#files .fx-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 6px 8px 12px; }
+#files .fx-list::-webkit-scrollbar { width: 8px; }
+#files .fx-list::-webkit-scrollbar-thumb { background: #ffffff38; border-radius: 4px; }
+#files .mi > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#files .mi.fx-up { min-height: 0; background: none; opacity: .8; }
+#files .mi.fx-dim { opacity: .45; }

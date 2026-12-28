@@ -20,6 +20,10 @@ contextBridge.exposeInMainWorld('launcher', {
   foldersRemove: (dir) => ipcRenderer.invoke('folders:remove', dir),
   foldersRescan: () => ipcRenderer.invoke('folders:rescan'),
   pickImage: () => ipcRenderer.invoke('dialog:pickImage'),
+  // explorateur de fichiers intégré (Windows)
+  onFilesOpen: (cb) => ipcRenderer.on('files:open', (_e, r) => cb(r)),
+  filesList: (dir) => ipcRenderer.invoke('files:list', dir),
+  filesDone: (id, p) => ipcRenderer.invoke('files:done', id, p),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (s) => ipcRenderer.invoke('settings:set', s),
   onStatus: (cb) => ipcRenderer.on('game:status', (_e, data) => cb(data)),

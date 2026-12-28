@@ -2165,6 +2165,7 @@ function glyph(btn, extra = '') {
 }
 
 function actionsFor() {
+  if (S.overlay === 'files') return filesActions();
   if (S.overlay === 'power') return [{ btn: 'A', label: 'Valider', act: () => runPower(S.powIdx) }, { btn: 'B', label: 'Fermer', act: closePower }, { btn: 'START', act: closePower }];
   if (S.overlay === 'menu' && isSettingsPage() && S.setNav) return [{ btn: 'A', label: 'Ouvrir', act: enterSettings }, { btn: 'B', label: 'Fermer', act: menuBack }];
   if (S.overlay === 'menu') return [{ btn: 'A', label: 'Valider', act: () => runMenu(S.menuIdx) }, { btn: 'B', label: 'Retour', act: menuBack }];
@@ -2266,6 +2267,7 @@ function renderHints() {
   if (S.overlay === 'sheet') html += `<div class="hint">${glyph('DPAD')}<span>${S.sheet.view ? 'Image suivante' : 'Choisir'}</span></div>`;
   else if (S.overlay === 'recap') html += S.recap.opening ? '' : `<div class="hint">${glyph('DPAD')}<span>Chapitre</span></div>`;
   else if (S.overlay === 'consoles') html += `<div class="hint">${glyph('DPAD')}<span>Choisir</span></div>`;
+  else if (S.overlay === 'files') html += `<div class="hint">${glyph('DPAD')}<span>Naviguer</span></div>`;
   else if (S.overlay === 'menu') html += `<div class="hint">${glyph('UPDOWN')}<span>Choisir</span></div>`;
   else if (S.overlay === 'search' && S.input === 'pad') html += `<div class="hint">${glyph('DPAD')}<span>Lettre</span></div>`;
   else if (!S.overlay && S.list.length) html += `<div class="hint">${glyph('DPAD')}<span>${S.mode === 'shelf' ? 'Naviguer' : 'Tourner'}</span></div>`;
@@ -2341,6 +2343,7 @@ function press(btn) {
     else actionsFor().find((x) => x.btn === btn)?.act?.();
     return;
   }
+  if (S.overlay === 'files' && ['LEFT', 'RIGHT', 'UP', 'DOWN', 'LB', 'RB'].includes(btn)) return navFiles(btn);
   if (S.overlay === 'power' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return navPower(btn);
   if (S.overlay === 'menu' && isSettingsPage() && btn === 'START') { if (S.menuPage === 'xboxlogin') api.xboxLoginCancel(); sfx.back(); return closeMenu(); }
   if (S.overlay === 'menu' && isSettingsPage() && navSettings(btn)) return;

@@ -38,6 +38,7 @@ let library;
 const history = require('./history')(() => path.join(app.getPath('userData'), 'history.json'));
 const playable = () => [...library.games, ...storeList()];
 
+const files = require('./files');
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
@@ -1701,8 +1702,7 @@ ipcMain.handle('games:restoreRemoved', async () => {
 });
 // Dossiers de jeux à scanner : ajout (fenêtre de choix), retrait, liste
 ipcMain.handle('folders:pick', async () => {
-  const r = await dialog.showOpenDialog(win, { title: 'Choisir un dossier contenant des jeux', properties: ['openDirectory'] });
-  return r.canceled ? null : r.filePaths[0] || null;
+  return pickPath({ title: 'Choisir un dossier contenant des jeux', folder: true });
 });
 ipcMain.handle('folders:add', async (_e, dir) => {
   scanCancel = false;
@@ -1743,9 +1743,12 @@ ipcMain.handle('games:icon', async (_e, exePath) => {
 });
 ipcMain.handle('games:openFolder', (_e, id) => {
   const g = library.games.find((x) => x.id === id);
-  if (g?.installDir) return shell.openPath(g.installDir);
-  const p = g?.romPath || g?.exePath;
-  if (p) shell.showItemInFolder(p);
+  const p = g?.installDir || g?.romPath || g?.exePath;
+  if (!p) return;
+  // Windows : explorateur de l'app (lecture seule), pas l'Explorateur de Windows
+  if (!isMac) return send('files:open', { id: 0, title: g.name, browse: true, start: files.startDir(p) });
+  if (g.installDir) return shell.openPath(g.installDir);
+  shell.showItemInFolder(p);
 });
 ipcMain.handle('scan:all', async () => {
   const steam = await scanSteam().catch(() => []);
@@ -2167,8 +2170,8 @@ ipcMain.handle('wall:clear', () => useWallpaper(null));
 ipcMain.handle('wall:pick', async (_e, type) => {
   if (!Object.hasOwn(wallpaper.TYPES, type)) throw new Error('Type de fond inconnu');
   const { title, name, extensions } = wallpaper.TYPES[type];
-  const r = await dialog.showOpenDialog(win, { title, properties: ['openFile'], filters: [{ name, extensions }] });
-  return r.canceled || !r.filePaths[0] ? null : useWallpaper(wallpaper.fromFile(type, r.filePaths[0]));
+  const file = await pickPath({ title, filters: [{ name, extensions }] });
+  return file ? useWallpaper(wallpaper.fromFile(type, file)) : null;
 });
 // Fiche du jeu (avant de le lancer)
 const details = require('./gamedetails')({
@@ -2325,15 +2328,15 @@ ipcMain.handle('mac:emulator', async (_e, id, choose) => {
   return library.games;
 });
 ipcMain.handle('switch2:pick', async () => {
-  const r = await dialog.showOpenDialog(win, {
+  const file = await pickPath({
     title: "Choisir l'émulateur Switch 2",
     defaultPath: path.dirname(emuPath()),
-    properties: ['openFile'],
     filters: isMac ? mac.filters : [{ name: 'Exécutables', extensions: ['exe'] }],
   });
-  if (r.canceled) return null;
-  if (isMac) mac.command(r.filePaths[0]);
-  library.settings = { ...library.settings, switch2Emu: r.filePaths[0] };
+  if (!file) return null;
+  const r = { filePaths: [file] };
+  if (isMac) mac.command(file);
+  library.settings = { ...library.settings, switch2Emu: file };
   const added = mergeScanned(scanSwitch2());
   fillSwitch2Art();
   syncSwitch2Stats();
@@ -2341,20 +2344,13 @@ ipcMain.handle('switch2:pick', async () => {
   return { path: r.filePaths[0], added, games: library.games };
 });
 ipcMain.handle('dialog:pickExe', async () => {
-  const r = await dialog.showOpenDialog(win, {
+  return pickPath({
     title: isMac ? "Choisir une application Mac" : "Choisir l'exécutable du jeu",
-    properties: ['openFile'],
-    filters: isMac ? mac.filters : [{ name: 'Exécutables', extensions: ['exe', 'lnk', 'bat', 'url'] }, { name: 'Tous', extensions: ['*'] }],
+    filters: isMac ? mac.filters : [{ name: 'Exécutables', extensions: ['exe', 'lnk', 'bat', 'url'] }],
   });
-  return r.canceled ? null : r.filePaths[0];
 });
 ipcMain.handle('dialog:pickImage', async () => {
-  const r = await dialog.showOpenDialog(win, {
-    title: 'Choisir une image',
-    properties: ['openFile'],
-    filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'] }],
-  });
-  return r.canceled ? null : r.filePaths[0];
+  return pickPath({ title: 'Choisir une image', filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'] }] });
 });
 ipcMain.handle('settings:get', () => ({ ...detectedLangs(), ...library.settings }));
 ipcMain.handle('settings:set', (_e, s) => {
@@ -2518,7 +2514,36 @@ ipcMain.handle('bt:pair', (event, id) => (bluetooth && fromWin(event) ? bluetoot
 ipcMain.handle('bt:unpair', (event, id) => (bluetooth && fromWin(event) ? bluetooth.unpair(String(id)) : { ok: false }));
 ipcMain.handle('bt:on', (event) => (bluetooth && fromWin(event) ? bluetooth.radioOn() : { ok: false }));
 ipcMain.handle('bt:settings', (event) => fromWin(event) && shell.openExternal(isMac ? 'x-apple.systempreferences:com.apple.BluetoothSettings' : 'ms-settings:bluetooth'));
-ipcMain.handle('update:get', () => updater.state);
+// ---------- Explorateur de fichiers intégré (Windows) ----------
+// Rien de Windows ne s'ouvre dans l'app : la page affiche son propre explorateur (renderer/files.js) et rend le choix.
+// Mac : fenêtre du système (Finder), comme avant.
+const pickWaits = new Map();
+let pickSeq = 0;
+function pickPath({ title, folder = false, filters = [], defaultPath } = {}) {
+  if (isMac) {
+    return dialog.showOpenDialog(win, { title, defaultPath, properties: [folder ? 'openDirectory' : 'openFile'], filters })
+      .then((r) => (r.canceled ? null : r.filePaths[0] || null));
+  }
+  const id = ++pickSeq;
+  const exts = filters.flatMap((f) => f.extensions || []).filter((e) => e !== '*').map((e) => e.toLowerCase());
+  return new Promise((resolve) => {
+    pickWaits.set(id, { resolve, folder, exts });
+    send('files:open', { id, title, folder, exts, kind: filters[0]?.name || '', start: files.startDir(defaultPath) });
+  });
+}
+ipcMain.handle('files:list', (event, dir) => {
+  if (!fromWin(event)) return null;
+  if (!dir) return { dir: null, drives: files.drives(), places: files.places(app) };
+  return files.list(dir);
+});
+ipcMain.handle('files:done', (event, id, p) => {
+  const w = fromWin(event) && pickWaits.get(id);
+  if (!w) return false;
+  if (p != null && !files.valid(p, w)) return false; // choix refusé : la fenêtre reste ouverte
+  pickWaits.delete(id);
+  w.resolve(p ?? null);
+  return true;
+});ipcMain.handle('update:get', () => updater.state);
 ipcMain.handle('update:check', () => updater.check());
 ipcMain.handle('update:download', () => updater.download());
 ipcMain.handle('update:install', (event) => {
