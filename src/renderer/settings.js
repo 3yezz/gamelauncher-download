@@ -2,7 +2,7 @@
 // est dans app.js (settingsCatItems) ; ici, la navigation et la catégorie Compte.
 // S.setNav : le curseur est sur les catégories ; S.setCat : dernière catégorie ouverte
 // S.me : { gamertag, pic, score } ou { error } ; S.recent : jeux récents du compte, ou { error }
-const isSettingsPage = () => S.menuPage?.startsWith('set:') || ['profile', 'add', 'art', 'controls', 'ctl'].includes(S.menuPage) || (S.menuPage === 'xboxlogin' && S.loginFrom === 'set:account');
+const isSettingsPage = () => S.menuPage?.startsWith('set:') || ['profile', 'add', 'art', 'controls', 'ctl', 'padpair'].includes(S.menuPage) || (S.menuPage === 'xboxlogin' && S.loginFrom === 'set:account');
 
 const settingsCats = () => SETTINGS_CATS.filter((c) => c.id !== 'game' || current());
 function renderSettingsNav() {
@@ -42,6 +42,104 @@ function navSettings(btn) {
   const cats = settingsCats(), i = cats.findIndex((c) => c.id === S.setCat) + step;
   if (cats[i]) goCat(cats[i].id);
   return true;
+}
+
+// ---------- Manettes ----------
+// manettes vues par le lanceur (USB ou sans fil) ; appairage Bluetooth par Windows (bluetooth.js)
+// S.bt : dernière recherche { radio, found, paired } ou { error } ; S.btBusy : id en cours d'appairage
+const connectedPads = () => [...(navigator.getGamepads?.() || [])].filter(Boolean);
+const padName = (p) => String(p.id || '').replace(/\s*\(.*$/, '').trim() || 'Manette';
+const onPadsPage = () => S.overlay === 'menu' && (S.menuPage === 'set:pads' || S.menuPage === 'padpair');
+addEventListener('gamepadconnected', () => onPadsPage() && renderMenu());
+addEventListener('gamepaddisconnected', () => onPadsPage() && renderMenu());
+
+function padItems() {
+  const pads = connectedPads();
+  if (!S.bt && !api.isMac && !S.btLoading) btRefresh();
+  const paired = (S.bt?.paired || []).filter((d) => d.pad);
+  return [
+    !pads.length && { note: ' ', hero: { title: 'Manette non détectée', text: 'Connectez une manette Xbox, une manette PlayStation ou une manette compatible en Bluetooth, ou branchez-la en USB.' } },
+    pads.length && { section: 'Manettes détectées' },
+    ...pads.map((p) => ({ icon: 'gamepad', label: padName(p), desc: `Manette ${p.index + 1}${p.mapping === 'standard' ? '' : ' · boutons non standard'}`, value: 'Prête', ok: true, act: () => {}, keep: true })),
+    { icon: 'bluetooth', label: 'Connecter ma manette', desc: 'Appairer une manette sans fil en Bluetooth', primary: !pads.length, arrow: true, keep: true, act: openPadPair },
+    !pads.length && { label: 'Je n’ai pas de manette', desc: 'Continuer au clavier et à la souris', keep: true, act: () => { S.setNav = true; } },
+    paired.length > 0 && { section: 'Manettes appairées (A pour oublier)' },
+    ...paired.map((d) => ({ icon: 'bluetooth', label: d.name, desc: d.connected ? 'Connectée' : 'Non connectée : allumez-la pour l’utiliser', value: 'Oublier', keep: true, act: () => forgetPad(d) })),
+    { icon: 'gear', label: 'Paramètres Bluetooth de Windows', ext: true, keep: true, act: () => api.btSettings() },
+  ].filter(Boolean);
+}
+async function btRefresh() {
+  S.btLoading = true;
+  try { S.bt = await api.btScan(); } catch (e) { S.bt = { error: cleanErr(e), found: [], paired: [] }; }
+  S.btLoading = false;
+  if (onPadsPage()) renderMenu();
+}
+function openPadPair() {
+  if (api.isMac) return api.btSettings();
+  setMenuPage('padpair');
+  btSearch();
+}
+// recherche en boucle tant que la page est ouverte : la manette apparaît dès qu'elle passe en mode appairage
+async function btSearch() {
+  if (S.btSearching) return;
+  S.btSearching = true;
+  while (S.overlay === 'menu' && S.menuPage === 'padpair') {
+    if (!S.btBusy) await btRefresh();
+    if (S.bt?.radio === 'none' || S.bt?.error) break;
+    await new Promise((r) => setTimeout(r, 2500));
+  }
+  S.btSearching = false;
+}
+function padPairItems() {
+  const bt = S.bt;
+  const back = { label: 'Retour', act: () => setMenuPage('set:pads'), keep: true, back: true };
+  const hero = { note: ' ', hero: { icon: 'bluetooth', title: 'Mettez la manette en mode appairage',
+    text: 'Xbox : maintenez le bouton d’appairage jusqu’à ce que le logo clignote vite. PlayStation : maintenez PS + Create (ou Share) jusqu’à ce que la barre lumineuse clignote. Switch Pro : maintenez le bouton de synchronisation.' } };
+  if (bt?.error) return [hero, { note: `Bluetooth indisponible : ${bt.error}` }, { icon: 'refresh', label: 'Réessayer', keep: true, act: () => { S.bt = null; btSearch(); } }, back];
+  if (bt?.radio === 'none') return [hero, { note: 'Aucun adaptateur Bluetooth sur ce PC : branchez la manette en USB, ou ajoutez un adaptateur Bluetooth USB.' }, back];
+  if (bt && bt.radio !== 'On') return [hero, { note: 'Le Bluetooth est désactivé.' }, { icon: 'bluetooth', label: 'Activer le Bluetooth', keep: true, act: btTurnOn }, back];
+  const found = bt?.found || [];
+  const item = (d) => ({ icon: d.pad ? 'gamepad' : 'bluetooth', label: d.name, value: S.btBusy === d.id ? 'Connexion…' : 'Connecter', keep: true, act: () => pairPad(d) });
+  return [
+    hero,
+    { section: found.some((d) => d.pad) ? 'Manettes trouvées' : 'Recherche des manettes…' },
+    ...found.filter((d) => d.pad).map(item),
+    found.some((d) => !d.pad) && { section: 'Autres appareils Bluetooth' },
+    ...found.filter((d) => !d.pad).map(item),
+    back,
+  ].filter(Boolean);
+}
+async function pairPad(d) {
+  if (S.btBusy) return;
+  S.btBusy = d.id;
+  renderMenu();
+  let r;
+  try { r = await api.btPair(d.id); } catch (e) { r = { ok: false, status: cleanErr(e) }; }
+  S.btBusy = null;
+  if (r.ok) {
+    toast(`${d.name} est connectée`);
+    await btRefresh();
+    if (S.menuPage === 'padpair') setMenuPage('set:pads');
+  } else {
+    toast(`Connexion impossible (${r.status || 'refusée'}) : remettez la manette en mode appairage et réessayez`, true, 6000);
+    renderMenu();
+  }
+}
+async function forgetPad(d) {
+  const ok = await askConfirm('Oublier cette manette ?', `${d.name} ne se connectera plus à ce PC tant qu’elle ne sera pas appairée à nouveau.`, 'Oublier');
+  S.overlay = 'menu';
+  if (!ok) return renderMenu();
+  let r;
+  try { r = await api.btUnpair(d.id); } catch (e) { r = { ok: false, status: cleanErr(e) }; }
+  toast(r.ok ? `${d.name} est oubliée` : `Impossible d’oublier la manette (${r.status})`, !r.ok);
+  await btRefresh();
+}
+async function btTurnOn() {
+  let r;
+  try { r = await api.btOn(); } catch (e) { r = { ok: false, status: cleanErr(e) }; }
+  if (!r.ok) toast(`Impossible d’activer le Bluetooth (${r.status}) : utilisez les paramètres Bluetooth de Windows`, true, 6000);
+  S.bt = null;
+  btSearch();
 }
 
 // ---------- Compte ----------

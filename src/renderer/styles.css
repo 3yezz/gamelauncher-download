@@ -763,6 +763,14 @@ body.settings-on .hints { z-index: 52; }
 .menu.setpage .mi-note { margin: 2px 4px 12px; font-size: max(13px, calc(var(--u) * 17)); }
 .menu.setpage .mi-val { max-width: 40%; font-size: max(12px, calc(var(--u) * 17)); opacity: .85; }
 .menu.setpage .mi.mi-back { min-height: 0; padding-block: 11px; background: none; border: 0; border-radius: 8px; }
+/* Manettes : grand dessin et message (manette non détectée, mode appairage), bouton principal vert */
+.mi-hero { display: flex; flex-direction: column; align-items: center; text-align: center; margin: max(6px, calc(var(--u) * 10)) auto max(14px, calc(var(--u) * 26)); max-width: max(380px, calc(var(--u) * 640)); }
+.mi-hero-art { display: grid; place-items: center; font-size: max(110px, calc(var(--u) * 190)); line-height: 1; color: #e9ebef; opacity: .9; }
+.mi-hero-art .svg-ico, .mi-hero-art svg { stroke-width: .7; }
+.mi-hero h4 { margin: max(8px, calc(var(--u) * 14)) 0 max(6px, calc(var(--u) * 10)); font-size: max(16px, calc(var(--u) * 24)); font-weight: 700; }
+.mi-hero p { margin: 0; font-size: max(13px, calc(var(--u) * 18)); line-height: 1.45; color: #b9bdc5; }
+.menu.setpage .mi.primary { background: #107c10; color: #fff; }
+.menu.setpage .mi.primary:hover, .menu.setpage .mi.primary.on { background: #138a13; }
 .mi-ext { flex: none; font-size: 16px; opacity: .6; }
 .mi-img { flex: none; width: max(42px, calc(var(--u) * 62)); height: max(42px, calc(var(--u) * 62)); border-radius: 6px; background: #35383d center / cover; }
 .mi .mi-prog { flex: 0 0 30%; display: flex; align-items: center; gap: 9px; font-size: max(12px, calc(var(--u) * 17)); color: #c3c6cc; }

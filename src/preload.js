@@ -88,6 +88,11 @@ contextBridge.exposeInMainWorld('launcher', {
   updateCheck: () => ipcRenderer.invoke('update:check'),
   updateDownload: () => ipcRenderer.invoke('update:download'),
   updateInstall: () => ipcRenderer.invoke('update:install'),
+  btScan: () => ipcRenderer.invoke('bt:scan'),
+  btPair: (id) => ipcRenderer.invoke('bt:pair', id),
+  btUnpair: (id) => ipcRenderer.invoke('bt:unpair', id),
+  btOn: () => ipcRenderer.invoke('bt:on'),
+  btSettings: () => ipcRenderer.invoke('bt:settings'),
   onUpdateState: (cb) => ipcRenderer.on('update:state', (_e, s) => cb(s)),
   onUpdate: (cb) => ipcRenderer.on('update:status', (_e, msg) => cb(msg)),
 });

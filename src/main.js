@@ -2510,6 +2510,14 @@ function checkUpdates() {
     },
   });
 }
+// manettes sans fil : Bluetooth de Windows (bluetooth.js)
+const bluetooth = isMac ? null : require('./bluetooth');
+const fromWin = (event) => event.sender === win?.webContents;
+ipcMain.handle('bt:scan', (event) => (bluetooth && fromWin(event) ? bluetooth.scan() : { radio: 'unsupported', found: [], paired: [] }));
+ipcMain.handle('bt:pair', (event, id) => (bluetooth && fromWin(event) ? bluetooth.pair(String(id)) : { ok: false }));
+ipcMain.handle('bt:unpair', (event, id) => (bluetooth && fromWin(event) ? bluetooth.unpair(String(id)) : { ok: false }));
+ipcMain.handle('bt:on', (event) => (bluetooth && fromWin(event) ? bluetooth.radioOn() : { ok: false }));
+ipcMain.handle('bt:settings', (event) => fromWin(event) && shell.openExternal(isMac ? 'x-apple.systempreferences:com.apple.BluetoothSettings' : 'ms-settings:bluetooth'));
 ipcMain.handle('update:get', () => updater.state);
 ipcMain.handle('update:check', () => updater.check());
 ipcMain.handle('update:download', () => updater.download());

@@ -999,6 +999,7 @@ function menuItems() {
   if (S.menuPage?.startsWith('set:')) return settingsCatItems(S.menuPage.slice(4));
   if (S.menuPage === 'controls') return controlsItems();
   if (S.menuPage === 'ctl') return ctlItems();
+  if (S.menuPage === 'padpair') return padPairItems();
   if (S.menuPage === 'add') return addItems();
   if (S.menuPage === 'art') return artItems();
   if (S.menuPage === 'accountConsoles') return accountConsoleItems();
@@ -1233,6 +1234,7 @@ function artItems() {
 const SETTINGS_CATS = [
   { id: 'game', icon: 'play', label: 'Jeu sélectionné', desc: 'Favori, jaquette, modification' }, // seulement si un jeu est sélectionné
   { id: 'account', icon: 'user', label: 'Compte', desc: 'Compte Xbox, jeux récents' },
+  { id: 'pads', icon: 'gamepad', label: 'Manettes', desc: 'Connecter une manette sans fil' },
   { id: 'library', icon: 'books', label: 'Bibliothèque', desc: 'Ajouter des jeux, jaquettes, onglets' },
   { id: 'wall', icon: 'image', label: 'Fond d’accueil', desc: 'Image, vidéo, page HTML, Wallpaper Engine' },
   { id: 'general', icon: 'sliders', label: 'Lanceur', desc: 'Récap, consoles, affichage' },
@@ -1248,6 +1250,7 @@ function settingsCatItems(cat) {
     game: gameItems(),
     wall: cat === 'wall' ? wallItems() : [],
     account: accountItems(),
+    pads: cat === 'pads' ? padItems() : [],
     general: [
       ...launcherItems(),
       { section: 'Mise à jour' },
@@ -1315,7 +1318,7 @@ function setMenuPage(p) {
   // en revenant à une page parente, on se replace sur l'élément d'où l'on venait
   const from = S.menuPage;
   if (!p.startsWith('set:')) S.setNav = false;
-  S.setCat = p.startsWith('set:') ? p.slice(4) : { add: 'library', art: 'library', profile: 'account' }[p] || S.setCat;
+  S.setCat = p.startsWith('set:') ? p.slice(4) : { add: 'library', art: 'library', profile: 'account', padpair: 'pads' }[p] || S.setCat;
   S.menuPage = p;
   S.menuIdx = 0;
   if (p === 'set:emu' && from === 'controls') S.menuIdx = settingsCatItems('emu').findIndex((m) => m.act === openControls);
@@ -1335,16 +1338,18 @@ function renderMenu() {
   document.body.classList.toggle('settings-on', page);
   if (page) renderSettingsNav();
   $('#menu h3').textContent = cat ? (cat.id === 'game' && current()?.name) || cat.label
-    : { accountConsoles: 'Consoles de mon compte', profile: 'Récemment joués', add: 'Ajouter des jeux', art: 'Jaquettes', consoles: 'Consoles › Options', addconsole: 'Connecter une console', xboxlogin: 'Mon compte Microsoft', power: 'Alimentation', controls: 'Commandes des émulateurs', ctl: S.ctl?.label || 'Commandes' }[S.menuPage] || 'Menu';
+    : { accountConsoles: 'Consoles de mon compte', profile: 'Récemment joués', add: 'Ajouter des jeux', art: 'Jaquettes', consoles: 'Consoles › Options', addconsole: 'Connecter une console', xboxlogin: 'Mon compte Microsoft', power: 'Alimentation', padpair: 'Connecter une manette', controls: 'Commandes des émulateurs', ctl: S.ctl?.label || 'Commandes' }[S.menuPage] || 'Menu';
   $('#menu').classList.toggle('wide', S.menuPage === 'ctl');
   $('#menu').classList.toggle('settings', S.menuPage !== 'ctl' && S.menuPage !== 'controls');
   const chip = (cls, icon, v) => `<em class="chip ${cls} ${v ? '' : 'none'}">${icon} ${esc(v || '—')}</em>`;
   $('#menu-items').innerHTML = S.menu
     .map((m, i) => m.section
       ? `<div class="mi-section">${esc(m.section)}</div>`
+      : m.hero
+      ? `<div class="mi-hero"><b class="mi-hero-art">${ico(m.hero.icon || 'gamepad')}</b><h4>${esc(m.hero.title)}</h4><p>${esc(m.hero.text)}</p></div>`
       : m.note
       ? `<div class="mi-note">${esc(m.note)}${m.code ? `<b class="mi-code">${esc(m.code)}</b>` : ''}</div>`
-      : `<button class="mi ${i === S.menuIdx && !(page && S.setNav) ? 'on' : ''} ${m.danger ? 'danger' : ''} ${m.back ? 'mi-back' : ''} ${m.desc ? 'two' : ''}" data-i="${i}">${
+      : `<button class="mi ${i === S.menuIdx && !(page && S.setNav) ? 'on' : ''} ${m.primary ? 'primary' : ''} ${m.danger ? 'danger' : ''} ${m.back ? 'mi-back' : ''} ${m.desc ? 'two' : ''}" data-i="${i}">${
           m.img !== undefined ? `<b class="mi-img"${m.img ? ` style="background-image:url(${esc(JSON.stringify(m.img))})"` : ''}></b>` : ''}${
           m.icon ? `<b class="mi-ico">${ico(m.icon)}</b>` : ''}<span>${m.back ? ico('back') + ' ' : ''}${esc(m.label)}${
           m.desc ? `<small>${esc(m.desc)}</small>` : ''}${
@@ -1409,7 +1414,7 @@ function menuBack() {
     sfx.move();
     return renderMenu();
   }
-  const up = { accountConsoles: S.cons ? 'consoles' : 'set:account', profile: 'set:account', add: 'set:library', art: 'set:library', xboxlogin: S.loginFrom, controls: 'set:emu', ctl: 'controls' }[S.menuPage];
+  const up = { padpair: 'set:pads', accountConsoles: S.cons ? 'consoles' : 'set:account', profile: 'set:account', add: 'set:library', art: 'set:library', xboxlogin: S.loginFrom, controls: 'set:emu', ctl: 'controls' }[S.menuPage];
   if (up) { sfx.move(); setMenuPage(up); }
   else closeMenu();
 }
