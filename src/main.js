@@ -2369,6 +2369,8 @@ ipcMain.handle('window:isFullscreen', () => win.isFullScreen());
 // Mode console : Game Launcher est lancé par la console (Boot Selector) qui remplace le bureau de Windows.
 // Le bouton plein écran devient le menu Alimentation ; l'action choisie est rendue à la console par le code de sortie.
 const consoleMode = process.argv.includes('--console');
+// étape Wi-Fi de l'installation de la console (setup.ps1) : seulement la page Paramètres › Wi-Fi, devant tout, puis on quitte
+const wifiSetup = process.argv.includes('--wifi-setup');
 const CONSOLE_EXIT = { profiles: 3, reboot: 4, off: 5, desktop: 6 };
 let consoleExit = 0;
 ipcMain.handle('console:mode', () => consoleMode);
@@ -2416,7 +2418,7 @@ function createWindow() {
     show: false,
     // créée directement en plein écran (console, ou réglage plein écran) : pas de petite fenêtre qui s'ouvre
     // puis s'agrandit au démarrage
-    fullscreen: !isMac && (consoleMode || !!library.settings?.fullscreen),
+    fullscreen: !isMac && (consoleMode || wifiSetup || !!library.settings?.fullscreen),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -2435,6 +2437,7 @@ function createWindow() {
   }
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => {
+    if (wifiSetup) win.setAlwaysOnTop(true, 'screen-saver'); // devant l'écran d'installation de la console
     win.show();
     if (library.settings?.fullscreen) win.setFullScreen(true);
     if (win.isFullScreen()) send('window:fullscreen', true); // déjà plein écran à la création : pas d'évènement
@@ -2468,6 +2471,7 @@ app.whenReady().then(() => {
   if (browserOnly) return browser.openBrowser(startUrl);
   library = loadLibrary();
   protocol.handle('wall', wallpaper.handle);
+  if (wifiSetup) return createWindow(); // ni recherche de jeux, ni mise à jour : seulement le Wi-Fi
   // les jeux Switch 2 sont ajoutés automatiquement à chaque démarrage
   try {
     pruneMissingSwitch2();
@@ -2514,7 +2518,17 @@ ipcMain.handle('bt:pair', (event, id) => (bluetooth && fromWin(event) ? bluetoot
 ipcMain.handle('bt:unpair', (event, id) => (bluetooth && fromWin(event) ? bluetooth.unpair(String(id)) : { ok: false }));
 ipcMain.handle('bt:on', (event) => (bluetooth && fromWin(event) ? bluetooth.radioOn() : { ok: false }));
 ipcMain.handle('bt:settings', (event) => fromWin(event) && shell.openExternal(isMac ? 'x-apple.systempreferences:com.apple.BluetoothSettings' : 'ms-settings:bluetooth'));
-// ---------- Explorateur de fichiers intégré (Windows) ----------
+// Wi-Fi (wifi.js) : Paramètres › Wi-Fi et étape Wi-Fi de l'installation de la console
+const wifi = isMac ? null : require('./wifi');
+const noWifi = { adapter: false, radio: 'none', networks: [], connected: null, internet: 'none' };
+ipcMain.handle('wifi:status', (event) => (wifi && fromWin(event) ? wifi.status() : noWifi));
+ipcMain.handle('wifi:connect', (event, ssid, password) => (wifi && fromWin(event) ? wifi.connect(String(ssid), password == null ? null : String(password)) : { ok: false }));
+ipcMain.handle('wifi:disconnect', (event) => (wifi && fromWin(event) ? wifi.disconnect() : { ok: false }));
+ipcMain.handle('wifi:forget', (event, ssid) => (wifi && fromWin(event) ? wifi.forget(String(ssid)) : { ok: false }));
+ipcMain.handle('wifi:on', (event) => (wifi && fromWin(event) ? wifi.radioOn() : { ok: false }));
+ipcMain.handle('wifi:location', (event, admin) => (wifi && fromWin(event) ? wifi.allowLocation(!!admin) : { machine: null }));
+ipcMain.handle('wifi:setupMode', () => wifiSetup);
+ipcMain.handle('wifi:setupDone', (event) => { if (wifiSetup && fromWin(event)) app.quit(); });// ---------- Explorateur de fichiers intégré (Windows) ----------
 // Rien de Windows ne s'ouvre dans l'app : la page affiche son propre explorateur (renderer/files.js) et rend le choix.
 // Mac : fenêtre du système (Finder), comme avant.
 const pickWaits = new Map();

@@ -1,21 +1,13 @@
 // Manettes sans fil (Windows) : recherche, appairage et oubli d'appareils Bluetooth par l'API de Windows
-// (Windows.Devices.Enumeration, WinRT), appelée depuis PowerShell. Le script est passé en ligne de commande
-// (-EncodedCommand) : les fichiers de l'app sont dans app.asar, que PowerShell ne peut pas lire.
-const { execFile } = require('child_process');
+// (Windows.Devices.Enumeration, WinRT), appelée depuis PowerShell (winrt.js).
+const { run: runWinrt } = require('./winrt');
 
-const COMMON = String.raw`
-$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
-Add-Type -AssemblyName System.Runtime.WindowsRuntime
-$asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation${'`'}1' } | Select-Object -First 1
-function Await($op, [Type]$t) { $task = $asTask.MakeGenericMethod($t).Invoke($null, @($op)); $task.Wait(-1) | Out-Null; $task.Result }
+const PRELUDE = String.raw`
 [void][Windows.Devices.Enumeration.DeviceInformation, Windows.Devices.Enumeration, ContentType = WindowsRuntime]
-[void][Windows.Devices.Radios.Radio, Windows.Devices.Radios, ContentType = WindowsRuntime]
 $DI = [Windows.Devices.Enumeration.DeviceInformation]
-function BtRadio { @(Await ([Windows.Devices.Radios.Radio]::GetRadiosAsync()) ([System.Collections.Generic.IReadOnlyList[Windows.Devices.Radios.Radio]])) | Where-Object { $_.Kind -eq 'Bluetooth' } | Select-Object -First 1 }
+function BtRadio { RadioOf 'Bluetooth' }
 function Device($id) { Await ($DI::CreateFromIdAsync($id)) ($DI) }
 `;
-
 // Bluetooth classique et Bluetooth basse consommation (manettes Xbox récentes)
 const PROTO = '(System.Devices.Aep.ProtocolId:="{e0cbf06c-cd8b-4647-bb8a-263b43f0f974}" OR System.Devices.Aep.ProtocolId:="{bb7bb05e-5972-42b5-94fc-76eaa7084d49}")';
 
@@ -33,19 +25,7 @@ if ($r.radio -ne 'none') { $r.found = @(Find 'False'); $r.paired = @(Find 'True'
 ConvertTo-Json $r -Compress -Depth 3
 `;
 
-function run(body, timeout = 60000) {
-  // erreurs rendues en JSON (sinon PowerShell les sérialise en CLIXML sur la sortie d'erreur)
-  const script = `try {\n${COMMON}\n${body}\n} catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; ConvertTo-Json @{ error = $e.Message } -Compress }`;
-  const enc = Buffer.from(script, 'utf16le').toString('base64');
-  return new Promise((ok, ko) => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc],
-    { windowsHide: true, timeout, maxBuffer: 1 << 20 }, (e, out, err) => {
-      if (e) return ko(new Error(String(err || e.message).trim().split(/\r?\n/)[0] || 'Bluetooth indisponible'));
-      let r;
-      try { r = JSON.parse(String(out).trim().split(/\r?\n/).pop()); } catch { return ko(new Error('Réponse illisible du Bluetooth')); }
-      if (r && r.error) return ko(new Error(String(r.error).trim()));
-      ok(r);
-    }));
-}
+const run = (body, timeout = 60000) => runWinrt(PRELUDE + body, { timeout, what: 'Bluetooth' });
 // identifiant d'appareil Windows (Bluetooth#Bluetooth00:11:22:33:44:55-66:77:88:99:aa:bb…), mis entre apostrophes
 function quoted(id) {
   if (typeof id !== 'string' || id.length > 300 || !/^[\w#:.&{}\-]+$/.test(id)) throw new Error('Appareil inconnu');

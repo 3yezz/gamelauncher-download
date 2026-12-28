@@ -847,3 +847,30 @@ body.files-on .hints { z-index: 72; }
 #files .mi > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #files .mi.fx-up { min-height: 0; background: none; opacity: .8; }
 #files .mi.fx-dim { opacity: .45; }
+/* ---------- Clavier à l'écran (keyboard.js) ---------- */
+#kbd { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: #000000a6; opacity: 0; transition: opacity .18s ease; }
+#kbd.on { opacity: 1; }
+#kbd.hidden { display: none; }
+body.kbd-on .hints { z-index: 82; }
+#kbd .kb-box { width: min(92vw, max(640px, calc(var(--u) * 1020))); box-sizing: border-box; padding: max(22px, calc(var(--u) * 40)); border-radius: 14px; background: #17191c; box-shadow: 0 20px 60px #000a; }
+#kbd h3 { margin: 0 0 max(14px, calc(var(--u) * 22)); font: 700 max(20px, calc(var(--u) * 30))/1.2 'Segoe UI Variable Display', 'Segoe UI', sans-serif; }
+#kbd .kb-field { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+#kbd input { flex: 1; min-width: 0; box-sizing: border-box; padding: max(10px, calc(var(--u) * 16)) max(12px, calc(var(--u) * 18)); border: 1px solid #ffffff2a; border-radius: 8px; background: #0b0c0e; color: #fff; font-size: max(17px, calc(var(--u) * 26)); outline: none; letter-spacing: .02em; }
+#kbd input:focus { border-color: #fff; }
+#kbd .kb-eye { flex: none; width: max(44px, calc(var(--u) * 62)); height: max(44px, calc(var(--u) * 62)); border: 0; border-radius: 8px; background: #26282b; color: #a9adb5; font-size: max(18px, calc(var(--u) * 26)); cursor: pointer; }
+#kbd .kb-eye.on { color: #fff; background: #34373b; }
+#kbd .kb-eye.hidden { display: none; }
+#kbd .kb-hint { margin: 0 0 max(10px, calc(var(--u) * 18)); min-height: 1em; font-size: max(12px, calc(var(--u) * 16)); color: #a9adb5; }
+#kbd .kb-keys { display: grid; grid-template-columns: repeat(10, 1fr); gap: max(6px, calc(var(--u) * 10)); }
+#kbd .kb-k { height: max(44px, calc(var(--u) * 70)); border: 0; border-radius: 8px; background: #26282b; color: #fff; font-size: max(16px, calc(var(--u) * 24)); font-weight: 600; cursor: pointer; transition: background .1s; }
+#kbd .kb-k:hover { background: #303338; }
+#kbd .kb-k.foc { background: #3a3d42; box-shadow: 0 0 0 2px #050607, 0 0 0 4px #fff, 0 0 14px 3px #ffffff59; }
+#kbd .kb-wide { grid-column: span 2; font-size: max(14px, calc(var(--u) * 20)); }
+#kbd .kb-k.on { background: #4a4e55; }
+#kbd .kb-ok { background: #107c10; } #kbd .kb-ok.foc, #kbd .kb-ok:hover { background: #138a13; }
+#kbd .kb-del { background: #3a2226; }
+
+/* ---------- Étape Wi-Fi de l'installation (Game Launcher --wifi-setup) : seulement la page Wi-Fi ---------- */
+body.wifi-setup #menu.setpage { padding-left: max(28px, calc(var(--u) * 70)); align-items: center; }
+body.wifi-setup #menu.setpage #set-nav { display: none; }
+body.wifi-setup #menu.setpage h3 { display: none; }

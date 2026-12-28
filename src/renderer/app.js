@@ -1235,6 +1235,7 @@ const SETTINGS_CATS = [
   { id: 'game', icon: 'play', label: 'Jeu sélectionné', desc: 'Favori, jaquette, modification' }, // seulement si un jeu est sélectionné
   { id: 'account', icon: 'user', label: 'Compte', desc: 'Compte Xbox, jeux récents' },
   { id: 'pads', icon: 'gamepad', label: 'Manettes', desc: 'Connecter une manette sans fil' },
+  { id: 'wifi', icon: 'wifi', label: 'Wi-Fi', desc: 'Réseaux sans fil, connexion' }, // Windows seulement
   { id: 'library', icon: 'books', label: 'Bibliothèque', desc: 'Ajouter des jeux, jaquettes, onglets' },
   { id: 'wall', icon: 'image', label: 'Fond d’accueil', desc: 'Image, vidéo, page HTML, Wallpaper Engine' },
   { id: 'general', icon: 'sliders', label: 'Lanceur', desc: 'Récap, consoles, affichage' },
@@ -1251,6 +1252,7 @@ function settingsCatItems(cat) {
     wall: cat === 'wall' ? wallItems() : [],
     account: accountItems(),
     pads: cat === 'pads' ? padItems() : [],
+    wifi: cat === 'wifi' ? wifiItems() : [],
     general: [
       ...launcherItems(),
       { section: 'Mise à jour' },
@@ -1338,7 +1340,7 @@ function renderMenu() {
   document.body.classList.toggle('settings-on', page);
   if (page) renderSettingsNav();
   $('#menu h3').textContent = cat ? (cat.id === 'game' && current()?.name) || cat.label
-    : { accountConsoles: 'Consoles de mon compte', profile: 'Récemment joués', add: 'Ajouter des jeux', art: 'Jaquettes', consoles: 'Consoles › Options', addconsole: 'Connecter une console', xboxlogin: 'Mon compte Microsoft', power: 'Alimentation', padpair: 'Connecter une manette', controls: 'Commandes des émulateurs', ctl: S.ctl?.label || 'Commandes' }[S.menuPage] || 'Menu';
+    : { accountConsoles: 'Consoles de mon compte', profile: 'Récemment joués', add: 'Ajouter des jeux', art: 'Jaquettes', consoles: 'Consoles › Options', addconsole: 'Connecter une console', xboxlogin: 'Mon compte Microsoft', power: 'Alimentation', padpair: 'Connecter un appareil', controls: 'Commandes des émulateurs', ctl: S.ctl?.label || 'Commandes' }[S.menuPage] || 'Menu';
   $('#menu').classList.toggle('wide', S.menuPage === 'ctl');
   $('#menu').classList.toggle('settings', S.menuPage !== 'ctl' && S.menuPage !== 'controls');
   const chip = (cls, icon, v) => `<em class="chip ${cls} ${v ? '' : 'none'}">${icon} ${esc(v || '—')}</em>`;
@@ -1378,6 +1380,7 @@ function openMenu(page) {
   updateUI();
 }
 function closeMenu() {
+  if (S.wifiSetup) return;
   S.overlay = S.cons ? 'consoles' : null;
   const m = $('#menu');
   m.classList.remove('on');
@@ -1406,6 +1409,7 @@ async function runMenu(i) {
 }
 // B : depuis les Paramètres on revient au menu principal
 function menuBack() {
+  if (S.wifiSetup) return; // installation : on sort par « Continuer » ou « Passer »
   if (S.cons && ['consoles', 'addconsole'].includes(S.menuPage)) return closeMenu(); // retour à la page des consoles
   if (S.menuPage === 'xboxlogin') api.xboxLoginCancel();
   if (S.menuPage?.startsWith('set:')) {
@@ -2166,8 +2170,10 @@ function glyph(btn, extra = '') {
 
 function actionsFor() {
   if (S.overlay === 'files') return filesActions();
+  if (S.overlay === 'kbd') return keyboardActions();
   if (S.overlay === 'power') return [{ btn: 'A', label: 'Valider', act: () => runPower(S.powIdx) }, { btn: 'B', label: 'Fermer', act: closePower }, { btn: 'START', act: closePower }];
   if (S.overlay === 'menu' && isSettingsPage() && S.setNav) return [{ btn: 'A', label: 'Ouvrir', act: enterSettings }, { btn: 'B', label: 'Fermer', act: menuBack }];
+  if (S.overlay === 'menu' && S.wifiSetup) return [{ btn: 'A', label: 'Valider', act: () => runMenu(S.menuIdx) }];
   if (S.overlay === 'menu') return [{ btn: 'A', label: 'Valider', act: () => runMenu(S.menuIdx) }, { btn: 'B', label: 'Retour', act: menuBack }];
   if (S.overlay === 'sheet') return sheetActions();
   if (S.overlay === 'consoles') return consolesActions();
@@ -2267,6 +2273,7 @@ function renderHints() {
   if (S.overlay === 'sheet') html += `<div class="hint">${glyph('DPAD')}<span>${S.sheet.view ? 'Image suivante' : 'Choisir'}</span></div>`;
   else if (S.overlay === 'recap') html += S.recap.opening ? '' : `<div class="hint">${glyph('DPAD')}<span>Chapitre</span></div>`;
   else if (S.overlay === 'consoles') html += `<div class="hint">${glyph('DPAD')}<span>Choisir</span></div>`;
+  else if (S.overlay === 'kbd') html += `<div class="hint">${glyph('DPAD')}<span>Lettre</span></div>`;
   else if (S.overlay === 'files') html += `<div class="hint">${glyph('DPAD')}<span>Naviguer</span></div>`;
   else if (S.overlay === 'menu') html += `<div class="hint">${glyph('UPDOWN')}<span>Choisir</span></div>`;
   else if (S.overlay === 'search' && S.input === 'pad') html += `<div class="hint">${glyph('DPAD')}<span>Lettre</span></div>`;
@@ -2344,6 +2351,7 @@ function press(btn) {
     return;
   }
   if (S.overlay === 'files' && ['LEFT', 'RIGHT', 'UP', 'DOWN', 'LB', 'RB'].includes(btn)) return navFiles(btn);
+  if (S.overlay === 'kbd' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return navKbd(btn);
   if (S.overlay === 'power' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return navPower(btn);
   if (S.overlay === 'menu' && isSettingsPage() && btn === 'START') { if (S.menuPage === 'xboxlogin') api.xboxLoginCancel(); sfx.back(); return closeMenu(); }
   if (S.overlay === 'menu' && isSettingsPage() && navSettings(btn)) return;
@@ -2605,6 +2613,12 @@ api.onStatus(({ id, running, playtime, error }) => {
   S.games = games;
   S.running = new Set(running);
   S.settings = settings;
+  S.wifiSetup = !api.isMac && await api.wifiSetupMode?.();
+  if (S.wifiSetup) {
+    document.body.classList.add('wifi-setup');
+    requestAnimationFrame(pollPad);
+    return openMenu('set:wifi');
+  }
   loadWall();
   S.store = await api.storeList();
   refreshStore(false); // en arrière-plan, une fois par jour

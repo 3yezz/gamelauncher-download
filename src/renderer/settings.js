@@ -4,7 +4,7 @@
 // S.me : { gamertag, pic, score } ou { error } ; S.recent : jeux récents du compte, ou { error }
 const isSettingsPage = () => S.menuPage?.startsWith('set:') || ['profile', 'add', 'art', 'controls', 'ctl', 'padpair'].includes(S.menuPage) || (S.menuPage === 'xboxlogin' && S.loginFrom === 'set:account');
 
-const settingsCats = () => SETTINGS_CATS.filter((c) => c.id !== 'game' || current());
+const settingsCats = () => SETTINGS_CATS.filter((c) => (c.id !== 'game' || current()) && (c.id !== 'wifi' || !api.isMac));
 function renderSettingsNav() {
   const me = S.xbox?.signedIn && S.me && !S.me.error ? S.me : null;
   const pic = me?.pic ? ` style="background-image:url(${esc(JSON.stringify(me.pic))})"` : '';
@@ -56,19 +56,27 @@ addEventListener('gamepaddisconnected', () => onPadsPage() && renderMenu());
 function padItems() {
   const pads = connectedPads();
   if (!S.bt && !api.isMac && !S.btLoading) btRefresh();
-  const paired = (S.bt?.paired || []).filter((d) => d.pad);
+  const bt = S.bt;
+  // tous les appareils Bluetooth appairés à ce PC (manettes d'abord), gérés ici : rien ne s'ouvre dans Windows
+  const paired = bt?.paired || [];
+  const btState = api.isMac ? [] : !bt ? [{ note: 'Recherche des appareils Bluetooth…' }]
+    : bt.error ? [{ note: `Bluetooth indisponible : ${bt.error}` }, { icon: 'refresh', label: 'Réessayer', keep: true, act: () => { S.bt = null; btRefresh(); } }]
+    : bt.radio === 'none' ? [{ note: 'Aucun adaptateur Bluetooth sur ce PC : branchez la manette en USB, ou ajoutez un adaptateur Bluetooth USB.' }]
+    : bt.radio !== 'On' ? [{ icon: 'bluetooth', label: 'Activer le Bluetooth', desc: 'Le Bluetooth est désactivé', keep: true, act: btTurnOn }]
+    : [
+      { section: paired.length ? 'Appareils Bluetooth (A pour oublier)' : 'Aucun appareil Bluetooth appairé' },
+      ...paired.map((d) => ({ icon: d.pad ? 'gamepad' : 'bluetooth', label: d.name, desc: d.connected ? 'Connecté' : d.pad ? 'Non connectée : allumez-la pour l’utiliser' : 'Non connecté', value: 'Oublier', keep: true, act: () => forgetPad(d) })),
+      { icon: 'refresh', label: S.btLoading ? 'Recherche…' : 'Actualiser', keep: true, act: btRefresh },
+    ];
   return [
     !pads.length && { note: ' ', hero: { title: 'Manette non détectée', text: 'Connectez une manette Xbox, une manette PlayStation ou une manette compatible en Bluetooth, ou branchez-la en USB.' } },
     pads.length && { section: 'Manettes détectées' },
     ...pads.map((p) => ({ icon: 'gamepad', label: padName(p), desc: `Manette ${p.index + 1}${p.mapping === 'standard' ? '' : ' · boutons non standard'}`, value: 'Prête', ok: true, act: () => {}, keep: true })),
-    { icon: 'bluetooth', label: 'Connecter ma manette', desc: 'Appairer une manette sans fil en Bluetooth', primary: !pads.length, arrow: true, keep: true, act: openPadPair },
+    { icon: 'bluetooth', label: 'Connecter un appareil', desc: 'Appairer une manette ou un autre appareil sans fil en Bluetooth', primary: !pads.length, arrow: true, keep: true, act: openPadPair },
     !pads.length && { label: 'Je n’ai pas de manette', desc: 'Continuer au clavier et à la souris', keep: true, act: () => { S.setNav = true; } },
-    paired.length > 0 && { section: 'Manettes appairées (A pour oublier)' },
-    ...paired.map((d) => ({ icon: 'bluetooth', label: d.name, desc: d.connected ? 'Connectée' : 'Non connectée : allumez-la pour l’utiliser', value: 'Oublier', keep: true, act: () => forgetPad(d) })),
-    { icon: 'gear', label: 'Paramètres Bluetooth de Windows', ext: true, keep: true, act: () => api.btSettings() },
+    ...btState,
   ].filter(Boolean);
-}
-async function btRefresh() {
+}async function btRefresh() {
   S.btLoading = true;
   try { S.bt = await api.btScan(); } catch (e) { S.bt = { error: cleanErr(e), found: [], paired: [] }; }
   S.btLoading = false;
@@ -137,7 +145,7 @@ async function forgetPad(d) {
 async function btTurnOn() {
   let r;
   try { r = await api.btOn(); } catch (e) { r = { ok: false, status: cleanErr(e) }; }
-  if (!r.ok) toast(`Impossible d’activer le Bluetooth (${r.status}) : utilisez les paramètres Bluetooth de Windows`, true, 6000);
+  if (!r.ok) toast(`Impossible d’activer le Bluetooth (${r.status})`, true, 6000);
   S.bt = null;
   btSearch();
 }
