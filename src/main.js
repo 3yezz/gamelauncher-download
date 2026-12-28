@@ -2418,6 +2418,9 @@ function createWindow() {
     titleBarStyle: 'hidden',
     titleBarOverlay: isMac ? false : { color: '#00000000', symbolColor: '#e6e8ee', height: 40 },
     show: false,
+    // créée directement en plein écran (console, ou réglage plein écran) : pas de petite fenêtre qui s'ouvre
+    // puis s'agrandit au démarrage
+    fullscreen: !isMac && (consoleMode || !!library.settings?.fullscreen),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -2438,6 +2441,7 @@ function createWindow() {
   win.once('ready-to-show', () => {
     win.show();
     if (library.settings?.fullscreen) win.setFullScreen(true);
+    if (win.isFullScreen()) send('window:fullscreen', true); // déjà plein écran à la création : pas d'évènement
   });
   const onFs = (on) => {
     library.settings = { ...library.settings, fullscreen: on };
