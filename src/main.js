@@ -2315,6 +2315,81 @@ ipcMain.handle('ps2:bios', () => {
   spawn(exe, ['-bios'], { cwd: path.dirname(exe), detached: true, stdio: 'ignore' }).unref();
 });
 
+// Réglages de l'émulateur (base yuzu : user/config/qt-config.ini, et frizti.ini des builds Fritchii) modifiés depuis
+// Game Launcher, sans ouvrir son interface. Valeurs : énumérations de src/common/settings_enums.h (Fritchii, branche nx2).
+const EMU_SETTINGS = {
+  resolution_setup: { section: 'Renderer', values: [3, 5, 6, 7, 8], frizti: true },   // 1x, 1,5x, 2x, 3x, 4x
+  use_docked_mode: { section: 'System', values: [1, 0], frizti: true },              // TV (docked), portable
+  use_vsync: { section: 'Renderer', values: [2, 1, 0], frizti: true },               // FIFO, Mailbox, immédiat
+  language_index: { section: 'System', values: [2, 1, 5, 12, 13, 14, 3, 4, 0] },    // fr, en-US, es, en-GB, fr-CA, es-419, de, it, ja
+};
+const emuIni = () => path.join(emuUser(), 'config', 'qt-config.ini');
+const emuFrizti = () => path.join(emuUser(), 'config', 'frizti.ini');
+function iniGet(text, section, key) {
+  const m = text.match(new RegExp(`^\\[${section}\\]\\r?\\n([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))`, 'm'));
+  const v = m?.[1].match(new RegExp(`^${key}=(.*)$`, 'm'));
+  return v ? v[1].trim() : undefined;
+}
+function iniSet(text, section, key, value) {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const re = new RegExp(`(^\\[${section}\\]\\r?\\n)([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))`, 'm');
+  const lines = [`${key}\\default=false`, `${key}=${value}`];
+  if (!re.test(text)) return text.replace(/\s*$/, '') + `${eol}${eol}[${section}]${eol}${lines.join(eol)}${eol}`;
+  return text.replace(re, (_all, head, body) => {
+    let out = body;
+    const def = new RegExp(`^${key}\\\\default=.*$`, 'm'), val = new RegExp(`^${key}=.*$`, 'm');
+    out = def.test(out) ? out.replace(def, lines[0]) : lines[0] + eol + out;
+    out = val.test(out) ? out.replace(val, lines[1]) : out.replace(lines[0], lines.join(eol));
+    return head + out;
+  });
+}
+function switch2Settings() {
+  let ini = '';
+  try { ini = fs.readFileSync(emuIni(), 'utf8'); } catch {}
+  const values = {};
+  for (const [k, d] of Object.entries(EMU_SETTINGS)) {
+    const v = iniGet(ini, d.section, k);
+    values[k] = v === undefined || v === '' ? null : Number(v);
+  }
+  const keys = path.join(emuUser(), 'keys', 'prod.keys');
+  let firmware = false;
+  try { firmware = fs.readdirSync(path.join(emuUser(), 'nand', 'system', 'Contents', 'registered')).length > 0; } catch {}
+  const exe = emuPath();
+  const name = fs.existsSync(path.join(path.dirname(exe), 'fritchii.exe')) ? 'Fritchii' : path.basename(exe, path.extname(exe));
+  return { exists: fs.existsSync(exe), config: !!ini, name, values, choices: Object.fromEntries(Object.entries(EMU_SETTINGS).map(([k, d]) => [k, d.values])), keys: fs.existsSync(keys), firmware };
+}
+ipcMain.handle('switch2:settings', () => switch2Settings());
+ipcMain.handle('switch2:set', (_e, key, value) => {
+  const d = EMU_SETTINGS[key];
+  if (!d || !d.values.includes(value)) throw new Error('Réglage inconnu');
+  // l'émulateur réécrit sa configuration en se fermant : pas de modification pendant une partie
+  if ([...running.keys()].some((id) => library.games.find((g) => g.id === id)?.source === 'switch2')) throw new Error('Fermez d’abord le jeu Switch 2 en cours');
+  const ini = emuIni();
+  if (!fs.existsSync(ini)) throw new Error('Configuration de l’émulateur introuvable : lancez-le une fois');
+  fs.writeFileSync(ini, iniSet(fs.readFileSync(ini, 'utf8'), d.section, key, value));
+  // les builds Fritchii gardent aussi leurs réglages dans frizti.ini : même valeur, pour qu'ils ne la remplacent pas
+  if (d.frizti && fs.existsSync(emuFrizti())) {
+    const f = fs.readFileSync(emuFrizti(), 'utf8');
+    const re = new RegExp(`^global\\.${key}=.*$`, 'm');
+    if (re.test(f)) fs.writeFileSync(emuFrizti(), f.replace(re, `global.${key}=${value}`));
+  }
+  return switch2Settings();
+});
+// clés de la console (prod.keys, extraites de sa propre console) copiées dans le dossier de l'émulateur
+ipcMain.handle('switch2:keys', async () => {
+  const file = await pickPath({ title: 'Choisir le fichier prod.keys', defaultPath: app.getPath('downloads'), filters: [{ name: 'Clés', extensions: ['keys'] }] });
+  if (!file) return null;
+  const dir = path.join(emuUser(), 'keys');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(file, path.join(dir, 'prod.keys'));
+  const title = path.join(path.dirname(file), 'title.keys');
+  if (fs.existsSync(title)) fs.copyFileSync(title, path.join(dir, 'title.keys'));
+  for (const g of library.games) if (g.source === 'switch2' && /\.nsp$/i.test(g.romPath || '')) delete g.metaV; // métadonnées des .nsp relisibles
+  fillSwitch2Art();
+  saveLibrary(library);
+  send('art:updated', library.games);
+  return switch2Settings();
+});
 ipcMain.handle('switch2:info',() => ({ path: emuPath(), exists: fs.existsSync(emuPath()) }));
 ipcMain.handle('switch2:open', () => {
   if (!fs.existsSync(emuPath())) throw new Error('Émulateur Switch 2 introuvable : ' + emuPath());

@@ -917,7 +917,36 @@
 "téléchargement interrompu":["download interrupted","descarga interrumpida"],
 "Jeu absent du catalogue":["Game not in the catalog","Juego ausente del catálogo"],
 "Dossier d’installation non valide":["Invalid installation folder","Carpeta de instalación no válida"],
-"aucun exécutable trouvé dans l’archive (indique « exe » dans le catalogue)":["no executable found in the archive (set “exe” in the catalog)","no se encontró ningún ejecutable en el archivo (indica «exe» en el catálogo)"]};
+"aucun exécutable trouvé dans l’archive (indique « exe » dans le catalogue)":["no executable found in the archive (set “exe” in the catalog)","no se encontró ningún ejecutable en el archivo (indica «exe» en el catálogo)"],
+"Résolution":["Resolution","Resolución"],
+"Plus haut = plus net, mais plus exigeant pour la carte graphique":["Higher = sharper, but more demanding on the graphics card","Más alto = más nítido, pero más exigente para la tarjeta gráfica"],
+"Mode de la console":["Console mode","Modo de la consola"],
+"TV : meilleure image ; Portable : plus léger":["TV: better image; Handheld: lighter","TV: mejor imagen; Portátil: más ligero"],
+"TV":["TV","TV"],
+"Portable":["Handheld","Portátil"],
+"Synchronisation verticale":["Vertical sync","Sincronización vertical"],
+"Évite les déchirures d’image":["Prevents screen tearing","Evita el desgarro de imagen"],
+"Activée":["On","Activada"],
+"Désactivée":["Off","Desactivada"],
+"Langue des jeux":["Game language","Idioma de los juegos"],
+"Langue de la console émulée":["Language of the emulated console","Idioma de la consola emulada"],
+"Clés de la console":["Console keys","Claves de la consola"],
+"prod.keys installé":["prod.keys installed","prod.keys instalado"],
+"Choisir le fichier prod.keys de votre console":["Choose your console's prod.keys file","Elige el archivo prod.keys de tu consola"],
+"Installées":["Installed","Instaladas"],
+"À installer":["To install","Por instalar"],
+"Clés installées":["Keys installed","Claves instaladas"],
+"Installé dans l’émulateur":["Installed in the emulator","Instalado en el emulador"],
+"Facultatif, utile pour certains jeux : s’installe depuis l’émulateur (Outils › Installer le firmware)":["Optional, useful for some games: install it from the emulator (Tools › Install firmware)","Opcional, útil para algunos juegos: se instala desde el emulador (Herramientas › Instalar firmware)"],
+"Absent":["Missing","Ausente"],
+"Ouvre l’émulateur (graphismes, mods, mises à jour)":["Opens the emulator (graphics, mods, updates)","Abre el emulador (gráficos, mods, actualizaciones)"],
+"Choisir l’émulateur Switch 2…":["Choose the Switch 2 emulator…","Elegir el emulador de Switch 2…"],
+"Lancez une fois un jeu Switch 2 pour que l’émulateur crée sa configuration.":["Launch a Switch 2 game once so the emulator creates its configuration.","Inicia un juego de Switch 2 una vez para que el emulador cree su configuración."],
+"Fermez d’abord le jeu Switch 2 en cours":["Close the running Switch 2 game first","Cierra primero el juego de Switch 2 en curso"],
+"Configuration de l’émulateur introuvable : lancez-le une fois":["Emulator configuration not found: launch it once","Configuración del emulador no encontrada: inícialo una vez"],
+"Réglage inconnu":["Unknown setting","Ajuste desconocido"],
+"Choisir le fichier prod.keys":["Choose the prod.keys file","Elegir el archivo prod.keys"],
+"Par défaut":["Default","Predeterminado"]};
   const PATTERNS = [["Dernière session : {0}","Last session: {0}","Última sesión: {0}"],
 ["Ajouté le {0}","Added on {0}","Añadido el {0}"],
 ["Aucun jeu ne correspond à « {0} ».","No game matches “{0}”.","Ningún juego coincide con «{0}»."],
@@ -1041,7 +1070,9 @@
 ["le serveur a répondu {0}","the server replied {0}","el servidor respondió {0}"],
 ["téléchargement refusé ({0})","download refused ({0})","descarga rechazada ({0})"],
 ["décompression impossible{0}","extraction failed{0}","no se pudo descomprimir{0}"],
-["Pas assez de place sur ce disque : il faut environ {0} Go (archive + jeu), {1} Go libres","Not enough space on this drive: about {0} GB needed (archive + game), {1} GB free","No hay suficiente espacio en este disco: se necesitan unos {0} GB (archivo + juego), {1} GB libres"]];
+["Pas assez de place sur ce disque : il faut environ {0} Go (archive + jeu), {1} Go libres","Not enough space on this drive: about {0} GB needed (archive + game), {1} GB free","No hay suficiente espacio en este disco: se necesitan unos {0} GB (archivo + juego), {1} GB libres"],
+["Switch 2 ({0})","Switch 2 ({0})","Switch 2 ({0})"],
+["Réglages avancés de {0}…","Advanced {0} settings…","Ajustes avanzados de {0}…"]];
   const SUPPORTED = ['fr', 'en', 'es'];
   const norm = (s) => s.replace(/[\u2019]/g, "'").replace(/\u00a0|\u202f/g, ' ').replace(/\s+/g, ' ').trim();
   function detect() {

@@ -1302,6 +1302,7 @@ function settingsCatItems(cat) {
       { label: 'Switch 2 en plein écran', toggle: st.switch2Fullscreen !== false, act: toggleSwitch2Fullscreen, keep: true },
       { label: 'PS2 / Wii / GameCube en plein écran', toggle: st.retroFullscreen !== false, act: toggleRetroFullscreen, keep: true },
     ] : [
+      ...switch2Items(),
       { section: 'Affichage' },
       { label: 'Switch 2 en plein écran', toggle: st.switch2Fullscreen !== false, act: toggleSwitch2Fullscreen, keep: true },
       { label: 'PS2 / Wii / GameCube / GBA en plein écran', toggle: st.retroFullscreen !== false, act: toggleRetroFullscreen, keep: true },
@@ -1393,6 +1394,7 @@ function closeMenu() {
   const m = $('#menu');
   m.classList.remove('on');
   document.body.classList.remove('settings-on');
+  S.sw2 = null; // relu à la prochaine ouverture (l'émulateur a pu changer ses réglages)
   setTimeout(() => S.overlay !== 'menu' && m.classList.add('hidden'), 260);
   updateUI();
 }
@@ -2052,6 +2054,47 @@ async function macEmulator(id, choose) {
     if (S.overlay === 'menu') renderMenu();
     toast('Émulateur enregistré');
   } catch (e) { toast(cleanErr(e), true); }
+}
+// Switch 2 : réglages de l'émulateur (Fritchii) faits ici, sans ouvrir son interface
+const SW2_LABELS = {
+  resolution_setup: { 3: '1x (720p / 1080p)', 5: '1,5x', 6: '2x', 7: '3x', 8: '4x' },
+  use_docked_mode: { 1: 'TV', 0: 'Portable' },
+  use_vsync: { 2: 'Activée', 1: 'Mailbox', 0: 'Désactivée' },
+  language_index: { 2: 'Français', 1: 'English (US)', 5: 'Español', 12: 'English (UK)', 13: 'Français (Canada)', 14: 'Español (Latinoamérica)', 3: 'Deutsch', 4: 'Italiano', 0: '日本語' },
+};
+function loadSwitch2() {
+  if (S.sw2Loading) return;
+  S.sw2Loading = true;
+  api.switch2Settings().then((r) => { S.sw2 = r; }, () => { S.sw2 = { exists: false }; }).finally(() => {
+    S.sw2Loading = false;
+    if (S.overlay === 'menu') renderMenu();
+  });
+}
+function switch2Items() {
+  const sw = S.sw2;
+  if (!sw) { loadSwitch2(); return [{ section: 'Switch 2' }, { note: 'Chargement…' }]; }
+  if (!sw.exists) return [{ section: 'Switch 2' }, { label: 'Choisir l’émulateur Switch 2…', desc: 'Fritchii (fritchii.exe)', act: pickEmulator }];
+  const cyc = (key, label, desc) => {
+    const list = sw.choices[key];
+    const cur = sw.values[key];
+    return { label, desc, value: SW2_LABELS[key][cur] ?? (cur === null ? 'Par défaut' : String(cur)), cycle: true, keep: true,
+      act: async () => {
+        const next = list[(list.indexOf(cur) + 1) % list.length];
+        try { S.sw2 = await api.switch2Set(key, next); } catch (e) { toast(cleanErr(e), true); }
+      } };
+  };
+  return [
+    { section: 'Switch 2 (' + sw.name + ')' },
+    !sw.config && { note: 'Lancez une fois un jeu Switch 2 pour que l’émulateur crée sa configuration.' },
+    sw.config && cyc('resolution_setup', 'Résolution', 'Plus haut = plus net, mais plus exigeant pour la carte graphique'),
+    sw.config && cyc('use_docked_mode', 'Mode de la console', 'TV : meilleure image ; Portable : plus léger'),
+    sw.config && cyc('use_vsync', 'Synchronisation verticale', 'Évite les déchirures d’image'),
+    sw.config && cyc('language_index', 'Langue des jeux', 'Langue de la console émulée'),
+    { label: 'Clés de la console', desc: sw.keys ? 'prod.keys installé' : 'Choisir le fichier prod.keys de votre console', ok: sw.keys, value: sw.keys ? 'Installées' : 'À installer', keep: true,
+      act: async () => { try { const r = await api.switch2Keys(); if (r) { S.sw2 = r; toast('Clés installées'); } } catch (e) { toast(cleanErr(e), true); } } },
+    { label: 'Firmware', desc: sw.firmware ? 'Installé dans l’émulateur' : 'Facultatif, utile pour certains jeux : s’installe depuis l’émulateur (Outils › Installer le firmware)', ok: sw.firmware, value: sw.firmware ? 'Installé' : 'Absent', keep: true, act: () => (sw.firmware ? undefined : api.switch2Open().catch((e) => toast(cleanErr(e), true))) },
+    { label: 'Réglages avancés de ' + sw.name + '…', desc: 'Ouvre l’émulateur (graphismes, mods, mises à jour)', arrow: true, act: () => api.switch2Open().catch((e) => toast(cleanErr(e), true)) },
+  ].filter(Boolean);
 }
 async function pickEmulator() {
   const r = await api.switch2Pick().catch(e => { toast(cleanErr(e), true); });
