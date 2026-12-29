@@ -1,6 +1,6 @@
 // Récap de l'année : une ouverture qui charge l'année, puis des chapitres qui défilent tout seuls.
 // S.recap : { year, slides, i, paused, opening, data } quand la page est ouverte
-const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(I18N.locale(), { month: 'long' }));
 const SLIDE_MS = 7000; // doit correspondre à l'animation rc-fill de styles.css
 const RETRO = { ps2: [2000, 'PlayStation 2'], gba: [2001, 'Game Boy Advance'], gamecube: [2001, 'GameCube'], wii: [2006, 'Wii'] }; // année de sortie des consoles
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -9,7 +9,7 @@ const fxExt = (name) => (name.includes('.') ? name.split('.').pop().toLowerCase(
 const fxIcon = (e) => (e.dir ? 'folder' : Object.keys(FX_EXT).find((k) => FX_EXT[k].includes(fxExt(e.name))) || 'list');
 const fxNum = (v) => v.toFixed(1).replace('.', ',').replace(',0', '');
 const fxSize = (n) => (n == null ? '' : n >= 1e9 ? fxNum(n / 1e9) + ' Go' : n >= 1e6 ? fxNum(n / 1e6) + ' Mo' : Math.max(1, Math.round(n / 1e3)) + ' Ko');
-const fxDate = (t) => (t ? new Date(t).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+const fxDate = (t) => (t ? new Date(t).toLocaleDateString(I18N.locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 const fxKey = () => FX.req.kind || (FX.req.folder ? 'dossier' : 'fichier');
 const fxFocusable = (m) => m && !m.section && !m.note;
 

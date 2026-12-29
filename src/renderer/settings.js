@@ -8,7 +8,7 @@ const settingsCats = () => SETTINGS_CATS.filter((c) => (c.id !== 'game' || curre
 function renderSettingsNav() {
   const me = S.xbox?.signedIn && S.me && !S.me.error ? S.me : null;
   const pic = me?.pic ? ` style="background-image:url(${esc(JSON.stringify(me.pic))})"` : '';
-  $('#set-nav').innerHTML = `<div class="set-me"><b class="set-pic"${pic}>${me?.pic ? '' : ico('user')}</b><span>${esc(me?.gamertag || 'Game Launcher')}${me ? `<small>${me.score.toLocaleString('fr-FR')} G</small>` : ''}</span></div>`
+  $('#set-nav').innerHTML = `<div class="set-me"><b class="set-pic"${pic}>${me?.pic ? '' : ico('user')}</b><span>${esc(me?.gamertag || 'Game Launcher')}${me ? `<small>${me.score.toLocaleString(I18N.locale())} G</small>` : ''}</span></div>`
     + settingsCats().map((c) => `<button data-set="${c.id}" class="${c.id === S.setCat ? 'cur' : ''} ${c.id === S.setCat && S.setNav ? 'foc' : ''}"${c.id === S.setCat ? ' aria-current="page"' : ''}>${ico(c.icon)}${esc(c.label)}</button>`).join('')
     + `<button data-set="" class="set-close">${ico('back')}Retour à l’accueil</button>`;
   renderHints();
@@ -212,7 +212,7 @@ function profileItems() {
     const g = groupOf(t.at), head = g === group ? [] : [{ section: g }];
     group = g;
     // Xbox Live ne donne pas toujours le nombre total de succès : il reste alors le pourcentage
-    return [...head, { img: t.img, label: t.name, desc: new Date(t.at).toLocaleDateString('fr-FR'), value: [...new Set(t.devices.map((d) => DEV[d]).filter(Boolean))].slice(0, 2).join(', '),
+    return [...head, { img: t.img, label: t.name, desc: new Date(t.at).toLocaleDateString(I18N.locale()), value: [...new Set(t.devices.map((d) => DEV[d]).filter(Boolean))].slice(0, 2).join(', '),
       progress: t.total || t.earned ? { text: t.total ? `${t.earned}/${t.total}` : String(t.earned), percent: t.percent } : null, act: () => openRecentGame(t), keep: true }];
   }), back];
 }

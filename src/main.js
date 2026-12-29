@@ -12,6 +12,12 @@ let win;
 const DATA_FILE = () => path.join(app.getPath('userData'), 'library.json');
 const COVERS_DIR = () => path.join(app.getPath('userData'), 'covers');
 const running = new Map(); // id -> start timestamp
+const i18n = require('./renderer/i18n.js');
+// langue choisie dans Game Launcher : appliquée à Chromium (navigator.language, menus, dates) avant le démarrage
+try {
+  const l = JSON.parse(fs.readFileSync(DATA_FILE(), 'utf8').replace(/^\uFEFF/, '')).settings?.lang;
+  if (l) app.commandLine.appendSwitch('lang', { fr: 'fr-FR', en: 'en-US', es: 'es-ES' }[l] || l);
+} catch {}
 
 // ---------- Stockage ----------
 function loadLibrary() {
@@ -1991,7 +1997,7 @@ ipcMain.handle('xboxaccount:page', (event, browser) => {
 // Profil et jeux récents du compte (page Paramètres › Compte)
 async function xboxWeb(url) {
   const { authorization } = await xboxAccount.web();
-  const r = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { Authorization: authorization, 'x-xbl-contract-version': '2', 'Accept-Language': 'fr-FR', Accept: 'application/json' } });
+  const r = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { Authorization: authorization, 'x-xbl-contract-version': '2', 'Accept-Language': i18n.locale(), Accept: 'application/json' } });
   if (!r.ok) throw new Error(`Xbox Live a refusé la demande (${r.status})`);
   return r.json();
 }
@@ -2353,6 +2359,35 @@ ipcMain.handle('dialog:pickImage', async () => {
   return pickPath({ title: 'Choisir une image', filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'] }] });
 });
 ipcMain.handle('settings:get', () => ({ ...detectedLangs(), ...library.settings }));
+// Langue choisie dans Paramètres › Lanceur. En mode console, la langue de Windows du profil suit
+// (sans droits administrateur ; appliquée à la prochaine ouverture de session). Le clavier actuel est gardé.
+const WIN_LANG = { fr: 'fr-FR', en: 'en-US', es: 'es-ES' };
+ipcMain.handle('lang:set', async (_e, code) => {
+  if (!WIN_LANG[code]) throw new Error('Langue inconnue');
+  library.settings = { ...library.settings, lang: code };
+  saveLibrary(library);
+  i18n.set(code);
+  if (!consoleMode || process.platform !== 'win32') return true;
+  const tag = WIN_LANG[code];
+  const ps = [
+    `$c = '${tag}'`,
+    '$l = Get-WinUserLanguageList',
+    '$keys = @($l[0].InputMethodTips)',
+    '$e = $l | Where-Object { $_.LanguageTag -eq $c } | Select-Object -First 1',
+    'if ($e) { [void]$l.Remove($e) } else { $e = (New-WinUserLanguageList $c)[0] }',
+    'if ($keys.Count) { $e.InputMethodTips.Clear(); foreach ($k in $keys) { $e.InputMethodTips.Add($k) } }',
+    '$l.Insert(0, $e)',
+    'Set-WinUserLanguageList $l -Force',
+    'Set-WinUILanguageOverride -Language $c',
+    'Set-Culture $c',
+  ].join('; ');
+  const exe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  await new Promise((resolve) => execFile(exe, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true, timeout: 60000 }, (err, _o, se) => {
+    if (err) console.error('Langue de Windows :', err.message, se);
+    resolve();
+  }));
+  return true;
+});
 ipcMain.handle('settings:set', (_e, s) => {
   library.settings = { ...library.settings, ...s };
   saveLibrary(library);
@@ -2470,6 +2505,7 @@ app.whenReady().then(() => {
   browser.registerBrowser();
   if (browserOnly) return browser.openBrowser(startUrl);
   library = loadLibrary();
+  i18n.set(library.settings.lang || app.getLocale().slice(0, 2));
   protocol.handle('wall', wallpaper.handle);
   if (wifiSetup) return createWindow(); // ni recherche de jeux, ni mise à jour : seulement le Wi-Fi
   // les jeux Switch 2 sont ajoutés automatiquement à chaque démarrage

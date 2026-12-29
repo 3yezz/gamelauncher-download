@@ -93,6 +93,7 @@ contextBridge.exposeInMainWorld('launcher', {
   toggleFullscreen: () => ipcRenderer.invoke('window:toggleFullscreen'),
   isFullscreen: () => ipcRenderer.invoke('window:isFullscreen'),
   consoleMode: () => ipcRenderer.invoke('console:mode'),
+  setLanguage: (code) => ipcRenderer.invoke('lang:set', code),
   consolePower: (what) => ipcRenderer.invoke('console:power', what),
   onFullscreen: (cb) => ipcRenderer.on('window:fullscreen', (_e, on) => cb(on)),
   browserDefault: () => ipcRenderer.invoke('browser:default'),

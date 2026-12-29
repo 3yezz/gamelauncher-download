@@ -81,7 +81,7 @@ function fmtDate(ts) {
   if (d < 1) return "Aujourd'hui";
   if (d < 2) return 'Hier';
   if (d < 7) return `Il y a ${Math.floor(d)} jours`;
-  return new Date(ts).toLocaleDateString('fr-FR');
+  return new Date(ts).toLocaleDateString(I18N.locale());
 }
 const cleanErr = (e) => String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
@@ -211,7 +211,7 @@ function buildCase(g) {
           ${g.publisher ? `<br>Éditeur : ${esc(g.publisher)}` : ''}
           ${g.version ? `<br>Version : ${esc(g.version)}` : ''}
         </div>
-        <div class="back-foot"><span>Ajouté le ${new Date(g.addedAt || Date.now()).toLocaleDateString('fr-FR')}</span><span>${g.favorite ? `${ico('star-full')} Favori` : ''}</span></div>
+        <div class="back-foot"><span>Ajouté le ${new Date(g.addedAt || Date.now()).toLocaleDateString(I18N.locale())}</span><span>${g.favorite ? `${ico('star-full')} Favori` : ''}</span></div>
       </div>
     </div>
     <div class="face spine"><span class="tag">${src}</span><span>${esc(g.name)}</span></div>
@@ -448,8 +448,8 @@ function rebuildList(keepId) {
   else if (f !== 'all' && f !== 'lib') l = l.filter((g) => g.source === f);
   const key = SORTS[S.sort][0];
   const cmp = {
-    name: (a, b) => a.name.localeCompare(b.name, 'fr'),
-    recent: (a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0) || a.name.localeCompare(b.name, 'fr'),
+    name: (a, b) => a.name.localeCompare(b.name, I18N.lang),
+    recent: (a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0) || a.name.localeCompare(b.name, I18N.lang),
     playtime: (a, b) => (b.playtime || 0) - (a.playtime || 0),
     added: (a, b) => (b.addedAt || 0) - (a.addedAt || 0),
   }[key];
@@ -461,7 +461,7 @@ function rebuildList(keepId) {
     // vos jeux (bibliothèque) d'abord, puis le catalogue Game Pass
     const rank = (g) => (g.origin === 'gamepass' ? 1 : 0);
     S.list.push(...S.store.filter((g) => g.source === f)
-      .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'fr')));
+      .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, I18N.lang)));
   }
   const i = keepId ? S.list.findIndex((g) => g.id === keepId) : -1;
   S.sel = i >= 0 ? i : clamp(S.sel, 0, Math.max(0, S.list.length - 1));
@@ -965,7 +965,7 @@ function openBooklet() {
       ${g.version ? `<dt>Version</dt><dd>${esc(g.version)}</dd>` : ''}
       <dt>Temps de jeu</dt><dd>${fmtPlaytime(g.playtime)}</dd>
       <dt>Dernière session</dt><dd>${fmtDate(g.lastPlayed)}</dd>
-      <dt>Ajouté le</dt><dd>${new Date(g.addedAt || Date.now()).toLocaleDateString('fr-FR')}</dd>
+      <dt>Ajouté le</dt><dd>${new Date(g.addedAt || Date.now()).toLocaleDateString(I18N.locale())}</dd>
       ${g.exePath ? `<dt>Exécutable</dt><dd>${esc(g.exePath)}</dd>` : ''}
       ${g.romPath ? `<dt>Fichier</dt><dd>${esc(g.romPath)}</dd>` : ''}
       ${g.titleId ? `<dt>Title ID</dt><dd>${esc(g.titleId.toUpperCase())}</dd>` : ''}
@@ -1239,6 +1239,7 @@ const SETTINGS_CATS = [
   { id: 'library', icon: 'books', label: 'Bibliothèque', desc: 'Ajouter des jeux, jaquettes, onglets' },
   { id: 'wall', icon: 'image', label: 'Fond d’accueil', desc: 'Image, vidéo, page HTML, Wallpaper Engine' },
   { id: 'general', icon: 'sliders', label: 'Lanceur', desc: 'Récap, consoles, affichage' },
+  { id: 'lang', icon: 'keyboard', label: 'Langue', desc: 'Français, English, Español' },
   { id: 'folders', icon: 'folder', label: 'Dossiers de jeux', desc: `Rechercher des jeux (${localExtension})` },
   { id: 'xbox', icon: 'cloud', label: 'Xbox et Cloud Gaming', desc: 'Ouverture du Cloud, jeux sur console' },
   { id: 'emu', icon: 'joystick', label: 'Émulateurs', desc: 'Switch 2, PS2, Wii, GameCube, GBA : écran, langue, commandes' },
@@ -1253,6 +1254,7 @@ function settingsCatItems(cat) {
     account: accountItems(),
     pads: cat === 'pads' ? padItems() : [],
     wifi: cat === 'wifi' ? wifiItems() : [],
+    lang: Object.entries(LANGS).map(([code, name]) => ({ label: name, desc: S.consoleMode ? 'Game Launcher et Windows (Windows : à la prochaine ouverture du profil)' : 'Langue de Game Launcher', toggle: I18N.lang === code, act: () => setLanguage(code), keep: true })),
     general: [
       ...launcherItems(),
       { section: 'Mise à jour' },
@@ -1705,6 +1707,14 @@ const cloudMode = () => {
   if (!api.isMac) return mode;
   return mode === 'browser' || mode === 'app' ? 'browser' : 'launcher';
 };
+// Langue de l'interface : rechargée tout de suite ; en mode console, Windows suit aussi (compte du profil).
+const LANGS = { fr: 'Français', en: 'English', es: 'Español' };
+async function setLanguage(code) {
+  if (code === I18N.lang) return;
+  try { localStorage.setItem('console-lang', code); } catch {}
+  try { await api.setLanguage(code); } catch (e) { console.error('Langue :', e); }
+  location.reload();
+}
 async function cycleCloudMode() {
   const keys = Object.keys(CLOUD_MODES);
   const next = keys[(keys.indexOf(cloudMode()) + 1) % keys.length];
@@ -2583,7 +2593,7 @@ async function initBattery() {
   for (const ev of ['levelchange', 'chargingchange']) b.addEventListener(ev, show);
   show();
 }function tickClock() {
-  $('#clock').textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  $('#clock').textContent = new Date().toLocaleTimeString(I18N.locale(), { hour: '2-digit', minute: '2-digit' });
 }
 window.addEventListener('resize', () => { fitScale(); if (S.mode === 'shelf') renderShelf(); });
 
