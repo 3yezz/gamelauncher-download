@@ -401,6 +401,7 @@ const DO = {
   menu: () => openMenu(),
   consoles: () => openConsoles(),
   recap: () => openRecap(),
+  shop: () => openShop(),
   add: () => openMenu('add'),
   shuffle: () => { setZone('games'); shuffle(); },
 };
@@ -1244,6 +1245,7 @@ const SETTINGS_CATS = [
   { id: 'xbox', icon: 'cloud', label: 'Xbox et Cloud Gaming', desc: 'Ouverture du Cloud, jeux sur console' },
   { id: 'emu', icon: 'joystick', label: 'Émulateurs', desc: 'Switch 2, PS2, Wii, GameCube, GBA : écran, langue, commandes' },
   { id: 'keys', icon: 'key', label: 'Clés et services', desc: 'Clés Steam et SteamGridDB (jaquettes)' },
+  { id: 'shop', icon: 'download', label: 'Boutique', desc: 'Catalogue de jeux à télécharger' },
 ];
 const yesNo = (v) => (v ? 'Activé' : 'Désactivé');
 function settingsCatItems(cat) {
@@ -1310,6 +1312,10 @@ function settingsCatItems(cat) {
       { section: 'Commandes et réglages' },
       { label: 'Commandes des émulateurs', desc: 'Touches clavier et boutons de manette', arrow: true, act: openControls, keep: true },
       { label: 'Changer l’émulateur Switch 2…', desc: 'Choisir un autre programme', act: pickEmulator },
+    ],
+    shop: [
+      { icon: 'download', label: 'Ouvrir la boutique', desc: 'Jeux à télécharger et installer', arrow: true, act: () => { closeMenu(); openShop(); } },
+      { icon: 'link', label: 'Lien du catalogue', desc: st.shopUrl || 'Lien de partage Google Drive du fichier catalog.json', ok: !!st.shopUrl, value: st.shopUrl ? 'Enregistré' : 'À saisir', act: askShopUrl, again: true },
     ],
     keys: [
       { label: 'Clé API Steam', desc: 'Pour voir vos jeux Steam non installés', ok: !!st.steamApiKey, value: st.steamApiKey ? 'Enregistrée' : 'À saisir', act: askSteamKey, again: true },
@@ -1713,6 +1719,8 @@ async function setLanguage(code) {
   if (code === I18N.lang) return;
   try { localStorage.setItem('console-lang', code); } catch {}
   try { await api.setLanguage(code); } catch (e) { console.error('Langue :', e); }
+  // Windows ne change de langue qu'à l'ouverture de la session (et celle d'un profil reste ouverte en arrière-plan)
+  if (S.consoleMode && await askConfirm('Langue de Windows', 'Windows passera dans la nouvelle langue à la prochaine ouverture de la session. La fermer et la rouvrir maintenant ?', 'Rouvrir la session')) return api.consolePower('relog');
   location.reload();
 }
 async function cycleCloudMode() {
@@ -2187,6 +2195,7 @@ function actionsFor() {
   if (S.overlay === 'menu') return [{ btn: 'A', label: 'Valider', act: () => runMenu(S.menuIdx) }, { btn: 'B', label: 'Retour', act: menuBack }];
   if (S.overlay === 'sheet') return sheetActions();
   if (S.overlay === 'consoles') return consolesActions();
+  if (S.overlay === 'shop') return shopActions();
   if (S.overlay === 'recap') return recapActions();
   if (S.overlay === 'launch') return [{ btn: 'B', label: 'Masquer', act: hideLaunch }];
   if (S.overlay === 'booklet') return [{ btn: 'B', label: 'Fermer la notice', act: closeBooklet }];
@@ -2282,7 +2291,7 @@ function renderHints() {
   let html = '';
   if (S.overlay === 'sheet') html += `<div class="hint">${glyph('DPAD')}<span>${S.sheet.view ? 'Image suivante' : 'Choisir'}</span></div>`;
   else if (S.overlay === 'recap') html += S.recap.opening ? '' : `<div class="hint">${glyph('DPAD')}<span>Chapitre</span></div>`;
-  else if (S.overlay === 'consoles') html += `<div class="hint">${glyph('DPAD')}<span>Choisir</span></div>`;
+  else if (S.overlay === 'consoles' || S.overlay === 'shop') html += `<div class="hint">${glyph('DPAD')}<span>Choisir</span></div>`;
   else if (S.overlay === 'kbd') html += `<div class="hint">${glyph('DPAD')}<span>Lettre</span></div>`;
   else if (S.overlay === 'files') html += `<div class="hint">${glyph('DPAD')}<span>Naviguer</span></div>`;
   else if (S.overlay === 'menu') html += `<div class="hint">${glyph('UPDOWN')}<span>Choisir</span></div>`;
@@ -2299,7 +2308,7 @@ function renderTabs() {
   const item = (attrs, icon, label) => `<button ${attrs} title="${label}" aria-label="${label}">${ico(icon)}</button>`;
   const html = item('data-do="search"', 'search', 'Rechercher (F)')
     + TABS.map((t, i) => (tabVisible(t, i) ? item(`class="${!S.cons && i === S.tab ? 'on' : ''}" data-tab="${i}"`, t.icon, t.label) : '')).join('')
-    + '<hr>' + item(S.cons ? 'data-do="consoles" class="on" aria-current="page"' : 'data-do="consoles"', 'tv', 'Mes consoles Xbox') + item('data-do="refresh"', 'refresh', api.isMac ? 'Rafraîchir (⌘R)' : 'Rafraîchir (F5)')
+    + '<hr>' + item(S.cons ? 'data-do="consoles" class="on" aria-current="page"' : 'data-do="consoles"', 'tv', 'Mes consoles Xbox') + item('data-do="shop"', 'download', 'Boutique') + item('data-do="refresh"', 'refresh', api.isMac ? 'Rafraîchir (⌘R)' : 'Rafraîchir (F5)')
     + item('data-do="menu"', 'gear', 'Paramètres (M)');
   // inchangé : on ne touche à rien (sinon l'animation se rejoue)
   if (html !== renderTabs.last) { $('#tabs').innerHTML = renderTabs.last = html; paintFocus(); }
@@ -2375,6 +2384,7 @@ function press(btn) {
   }
   if (S.overlay === 'sheet' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return navSheet(btn);
   if (S.overlay === 'consoles' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return navConsoles(btn);
+  if (S.overlay === 'shop' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return navShop(btn);
   if (S.overlay === 'recap' && ['LEFT', 'RIGHT', 'UP', 'DOWN', 'LB', 'RB'].includes(btn)) return stepSlide(['LEFT', 'UP', 'LB'].includes(btn) ? -1 : 1);
   if (S.overlay === 'picker' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) {
     const n = S.pick.list.length, cols = 6;

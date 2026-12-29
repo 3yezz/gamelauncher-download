@@ -34,6 +34,7 @@
     <nav class="topnav" id="topnav">
       <button data-do="lib" data-ico="books" title="Tous les jeux"></button>
       <button data-do="consoles" data-ico="console" title="Mes consoles Xbox"></button>
+      <button data-do="shop" data-ico="download" title="Boutique"></button>
       <button data-do="recap" data-ico="trophy" title="Le récap de votre année"></button>
       <button data-do="search" data-ico="search" title="Rechercher un jeu (F)"></button>
       <button data-do="refresh" data-ico="refresh" title="Rafraîchir la liste des jeux (F5)"></button>
@@ -171,6 +172,7 @@
   </div>
 
   <!-- Récap de l'année (recap.js) -->
+  <div class="shop hidden" id="shop" aria-label="Boutique"></div>
   <div class="recap hidden" id="recap">
     <div id="rc-bg"></div>
     <div id="rc-intro"></div>
@@ -202,6 +204,7 @@
   <script src="app.js"></script>
   <script src="sheet.js"></script>
   <script src="consoles.js"></script>
+  <script src="shop.js"></script>
   <script src="recap.js"></script>
   <script src="settings.js"></script>
   <script src="files.js"></script>

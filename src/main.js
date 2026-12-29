@@ -2406,7 +2406,7 @@ ipcMain.handle('window:isFullscreen', () => win.isFullScreen());
 const consoleMode = process.argv.includes('--console');
 // étape Wi-Fi de l'installation de la console (setup.ps1) : seulement la page Paramètres › Wi-Fi, devant tout, puis on quitte
 const wifiSetup = process.argv.includes('--wifi-setup');
-const CONSOLE_EXIT = { profiles: 3, reboot: 4, off: 5, desktop: 6 };
+const CONSOLE_EXIT = { profiles: 3, reboot: 4, off: 5, desktop: 6, relog: 8 };
 let consoleExit = 0;
 ipcMain.handle('console:mode', () => consoleMode);
 ipcMain.handle('console:power', (event, what) => {
@@ -2549,6 +2549,9 @@ function checkUpdates() {
 // manettes sans fil : Bluetooth de Windows (bluetooth.js)
 const bluetooth = isMac ? null : require('./bluetooth');
 const fromWin = (event) => event.sender === win?.webContents;
+// Boutique (catalogue Google Drive) : téléchargement et installation des jeux
+require('./shop')({ app, ipcMain, send, fromWin, getLibrary: () => library, saveLibrary, pickPath, drives: () => files.drives(),
+  refreshShelf: () => send('art:updated', library.games) });
 ipcMain.handle('bt:scan', (event) => (bluetooth && fromWin(event) ? bluetooth.scan() : { radio: 'unsupported', found: [], paired: [] }));
 ipcMain.handle('bt:pair', (event, id) => (bluetooth && fromWin(event) ? bluetooth.pair(String(id)) : { ok: false }));
 ipcMain.handle('bt:unpair', (event, id) => (bluetooth && fromWin(event) ? bluetooth.unpair(String(id)) : { ok: false }));
