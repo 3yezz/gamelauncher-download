@@ -118,6 +118,14 @@ module.exports = function ps2({ app, send }) {
     if (!get(i, 'Filenames', 'BIOS') || !biosFiles().includes(get(i, 'Filenames', 'BIOS'))) { set(i, 'Filenames', 'BIOS', path.basename(bins[0])); INI.writeIni(i); }
     return bins.length;
   }
+  // BIOS absent : repris tout seul d'un dossier connu (émulateurs de la console, Documents\\PCSX2, ancien PCSX2)
+  function autoBios(extra = []) {
+    if (!installed() || biosFiles().length) return false;
+    for (const d of [path.join(SYSTEM_DIR, 'bios'), path.join(app.getPath('documents'), 'PCSX2', 'bios'), ...extra]) {
+      try { if (d && fs.existsSync(d) && importBios(d)) return true; } catch {}
+    }
+    return false;
+  }
   function setBios(name) {
     if (!biosFiles().includes(name)) throw new Error('BIOS introuvable');
     const i = ini();
@@ -218,5 +226,5 @@ module.exports = function ps2({ app, send }) {
     return state();
   }
 
-  return { exe, dir, installed, prepare, args, state, setValue, importBios, setBios, install, biosFiles, fromSystem, VERSION };
+  return { exe, dir, installed, prepare, args, state, setValue, importBios, setBios, install, biosFiles, autoBios, fromSystem, VERSION };
 };

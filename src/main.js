@@ -1638,6 +1638,7 @@ async function launchGame(id) {
     const builtinPs2 = emu === 'ps2' && ps2Builtin();
     if (builtinPs2 && !ps2Emu.installed() && ps2Emu.fromSystem()) { await ps2Emu.install(); }
     if (builtinPs2 && !ps2Emu.installed()) throw new Error('Installez d’abord l’émulateur PS2 intégré : Paramètres › Émulateurs');
+    if (builtinPs2) ps2AutoBios();
     if (builtinPs2 && !ps2Emu.biosFiles().length) throw new Error('Ajoutez le BIOS de votre PS2 : Paramètres › Émulateurs › BIOS PS2');
     if (!fs.existsSync(retroExe(emu))) throw new Error('Émulateur introuvable : ' + retroExe(emu));
     if (!fs.existsSync(g.romPath)) throw new Error('Fichier du jeu introuvable : ' + g.romPath);
@@ -2333,7 +2334,9 @@ ipcMain.handle('emuLang:set',(_e, emu, fr) => {
 });
 // ---------- émulateur PS2 intégré (ps2.js) ----------
 const ps2Busy = () => [...running.keys()].some((id) => EMU_OF[library.games.find((g) => g.id === id)?.source] === 'ps2');
-ipcMain.handle('ps2emu:state', () => ps2Emu.state());
+// BIOS cherché aussi à côté d'un PCSX2 déjà présent (choisi dans les Paramètres ou dossier habituel)
+const ps2AutoBios = () => ps2Emu.autoBios(isMac ? [] : [path.join(path.dirname(ps2External()), 'bios')]);
+ipcMain.handle('ps2emu:state', () => { ps2AutoBios(); return ps2Emu.state(); });
 ipcMain.handle('ps2emu:install', async () => {
   if (ps2Busy()) throw new Error('Fermez d’abord le jeu PS2 en cours');
   const r = await ps2Emu.install({ adopt: ps2External() });
