@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Game Launcher</title>
+<link rel="stylesheet" href="browser.css">
+<script src="../i18n.js"></script>
+<script src="../icons.js"></script>
+</head>
+<body>
+<header id="chrome">
+  <div id="tabstrip">
+    <div id="tabs" role="tablist"></div>
+    <button id="newtab" class="ib" data-nav title="Nouvel onglet (Ctrl+T)"></button>
+    <div class="drag"></div>
+    <div id="winbtns"></div>
+  </div>
+  <div id="toolbar">
+    <button id="b-back" class="ib" data-nav title="Précédent (Alt+←)"></button>
+    <button id="b-fwd" class="ib flip" data-nav title="Suivant (Alt+→)"></button>
+    <button id="b-reload" class="ib" data-nav title="Actualiser (F5)"></button>
+    <button id="b-home" class="ib" data-nav title="Accueil"></button>
+    <div id="omni">
+      <span id="o-lock" class="o-ico"></span>
+      <input id="o-input" data-nav spellcheck="false" autocomplete="off" placeholder="Rechercher ou saisir une adresse">
+      <button id="o-zoom" class="o-chip hidden" title="Zoom : cliquer pour revenir à 100 %"></button>
+      <button id="o-star" class="ib small" data-nav title="Ajouter aux favoris (Ctrl+D)"></button>
+    </div>
+    <button id="b-dl" class="ib" data-nav title="Téléchargements (Ctrl+J)"><i id="dl-ring"></i></button>
+    <button id="b-menu" class="ib" data-nav title="Menu"></button>
+  </div>
+  <nav id="bar"></nav>
+  <div id="findbar" class="hidden">
+    <span class="f-ico"></span>
+    <input id="f-input" data-nav spellcheck="false" placeholder="Rechercher dans la page">
+    <span id="f-count"></span>
+    <button id="f-prev" class="ib small flip-v" data-nav title="Précédent (Maj+Entrée)"></button>
+    <button id="f-next" class="ib small" data-nav title="Suivant (Entrée)"></button>
+    <button id="f-close" class="ib small" data-nav title="Fermer (Échap)"></button>
+  </div>
+</header>
+
+<main id="content">
+  <section id="ntp" class="hidden">
+    <div class="ntp-in">
+      <div class="ntp-logo"><span class="logo"></span><b>Game Launcher</b></div>
+      <form id="ntp-form"><span class="o-ico s"></span><input id="ntp-input" data-nav spellcheck="false" autocomplete="off" placeholder="Rechercher ou saisir une adresse"></form>
+      <h3 id="ntp-fav-title">Favoris</h3>
+      <div id="ntp-tiles"></div>
+      <h3 id="ntp-recent-title">Récemment visités</h3>
+      <div id="ntp-recent"></div>
+    </div>
+  </section>
+  <div id="shot" class="hidden"></div>
+  <div id="suggest" class="hidden"></div>
+  <div id="menu" class="hidden" role="menu"></div>
+  <aside id="panel" class="hidden"><div class="p-head"><h2 id="p-title"></h2><button id="p-close" class="ib" data-nav title="Fermer"></button></div><div id="p-body"></div></aside>
+  <div id="toast" class="hidden"></div>
+</main>
+<footer id="hints" class="hidden"></footer>
+<script src="browser.js"></script>
+</body>
+</html>

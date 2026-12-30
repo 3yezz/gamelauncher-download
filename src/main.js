@@ -2488,6 +2488,7 @@ ipcMain.handle('window:isFullscreen', () => win.isFullScreen());
 // Mode console : Game Launcher est lancé par la console (Boot Selector) qui remplace le bureau de Windows.
 // Le bouton plein écran devient le menu Alimentation ; l'action choisie est rendue à la console par le code de sortie.
 const consoleMode = process.argv.includes('--console');
+browser.setConsoleMode(consoleMode); // navigateur en plein écran sur la console, en fenêtre sur le bureau
 // étape Wi-Fi de l'installation de la console (setup.ps1) : seulement la page Paramètres › Wi-Fi, devant tout, puis on quitte
 const wifiSetup = process.argv.includes('--wifi-setup');
 const CONSOLE_EXIT = { profiles: 3, reboot: 4, off: 5, desktop: 6, relog: 8 };
@@ -2575,8 +2576,9 @@ function createWindow() {
   win.on('enter-full-screen', () => onFs(true));
   win.on('leave-full-screen', () => onFs(false));
   // Les liens externes s'ouvrent dans le navigateur
+  // liens web : navigateur de Game Launcher ; autres liens (steam:, ms-settings:…) : Windows
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (browser.isWeb(url)) browser.openBrowser(url); else shell.openExternal(url);
     return { action: 'deny' };
   });
 }
