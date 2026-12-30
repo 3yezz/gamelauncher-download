@@ -282,6 +282,10 @@ function go(text, newTab) {
 }
 $('#ntp-form').addEventListener('submit', (e) => { e.preventDefault(); go($('#ntp-input').value); $('#ntp-input').value = ''; });
 
+document.addEventListener('focusout', (e) => {
+  if (OSK.open && OSK.target === e.target) setTimeout(() => { if (OSK.open && OSK.target === e.target && document.activeElement !== e.target) oskClose(false); }, 150);
+});
+
 // ---------- recherche dans la page ----------
 function openFind() {
   $('#findbar').classList.remove('hidden');
@@ -372,8 +376,17 @@ function toast(msg) {
 }
 
 // ---------- commandes de la fenêtre (raccourcis, manette des pages) ----------
+// barre d'adresse (ou champ du nouvel onglet) ; à la manette, avec le clavier à l'écran
+function focusAddress() {
+  if (ov && ov !== 'suggest') closeOverlay(false);
+  const el = cur()?.url === NEWTAB ? $('#ntp-input') : omni;
+  el.focus();
+  if (input === 'pad') oskOpen(el, 'url'); else if (OSK.open) oskClose(false);
+}
 bapi.onCmd((c) => {
-  if (c === 'omnibox') { if (ov && ov !== 'suggest') closeOverlay(false); (cur()?.url === NEWTAB ? $('#ntp-input') : omni).focus(); }
+  if (c.startsWith('pad:')) { c = c.slice(4); if (input !== 'pad') { input = 'pad'; document.body.classList.add('pad'); } }
+  if (c.startsWith('keyboard:')) { if (ov) closeOverlay(false); oskOpen('page', c.slice(9)); return; }
+  if (c === 'omnibox') focusAddress();
   else if (c === 'find') openFind();
   else if (c === 'history' || c === 'downloads') openPanel(c);
   else if (c === 'menu') toggleMenu();
@@ -382,7 +395,7 @@ bapi.onCmd((c) => {
 bapi.onFocus((w) => { if (w === 'omnibox') setTimeout(() => $('#ntp-input')?.focus(), 30); });
 bapi.onDownload((name) => { toast(t(`Téléchargement : ${name}`)); $('#b-dl').classList.remove('flash'); void $('#b-dl').offsetWidth; $('#b-dl').classList.add('flash'); });
 bapi.onHtmlFull((on) => document.body.classList.toggle('htmlfull', on));
-bapi.onState((s) => { S = s; render(); });
+bapi.onState((s) => { S = s; render(); if (OSK.open && OSK.target === 'page' && S.active !== OSK.tab) oskClose(false); });
 
 // ---------- boutons de la fenêtre : Windows (mode bureau) ou heure + fermer (mode console) ----------
 function renderWin() {
@@ -446,15 +459,16 @@ function pollPad(now) {
   const ax = pad.axes || [];
   const dir = [b[14] || ax[0] < -0.6 ? -1 : b[15] || ax[0] > 0.6 ? 1 : 0, b[12] || ax[1] < -0.6 ? -1 : b[13] || ax[1] > 0.6 ? 1 : 0];
   if (dir[0] || dir[1]) {
-    if (now >= repeat) { moveFocus(dir[0], dir[0] ? 0 : dir[1]); repeat = now + (repeat ? 150 : 350); }
+    if (now >= repeat) { if (OSK.open) oskMove(dir[0], dir[0] ? 0 : dir[1]); else moveFocus(dir[0], dir[0] ? 0 : dir[1]); repeat = now + (repeat ? 150 : 350); }
   } else repeat = 0;
   if (b[8] && b[9] && (down(8) || down(9))) bapi.win('close');
-  else if (down(0)) { const a = document.activeElement; if (a && a !== document.body) { if (a.tagName === 'INPUT') { if (a.id === 'ntp-input') go(a.value); else if (a === omni) go(omni.value); } else a.click(); } }
+  else if (OSK.open) oskPad(down, null, b); // déplacement dans le clavier : plus haut, avec la répétition
+  else if (down(0)) { const a = document.activeElement; if (a && a !== document.body) { if (a.tagName === 'INPUT' && a.type !== 'checkbox') oskOpen(a, a === omni || a.id === 'ntp-input' ? 'url' : 'text'); else a.click(); } }
   else if (down(1)) { if (ov) closeOverlay(); else if (document.activeElement === omni) { omni.blur(); bapi.tab('focusPage'); } else bapi.tab('back'); }
   else if (down(4)) bapi.tab('prev');
   else if (down(5)) bapi.tab('next');
   else if (down(2)) bapi.tab('new');
-  else if (down(3)) (cur()?.url === NEWTAB ? $('#ntp-input') : omni).focus();
+  else if (down(3)) focusAddress();
   else if (down(9) && !b[8]) toggleMenu();
   prev = b;
 }

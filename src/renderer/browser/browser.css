@@ -179,3 +179,26 @@ body.nobar #toolbar { border-bottom: 1px solid var(--line); }
 body.htmlfull #chrome, body.htmlfull #hints { display: none; }
 body.console { font-size: 14.5px; }
 body.console .tab { height: 36px; }
+
+/* ---------- clavier à l'écran (osk.js) ---------- */
+#content { bottom: var(--kbh, 0px); }
+#osk { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; padding: 16px 16px 12px; background: var(--bg2); border-top: 1px solid var(--line);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.45); animation: osk-in .16s ease-out; }
+#osk.hidden { display: none; }
+@keyframes osk-in { from { transform: translateY(24px); opacity: 0; } }
+#osk .k-keys { display: grid; grid-template-columns: repeat(10, 1fr); gap: 8px; width: min(980px, 100%); margin: 0 auto; }
+#osk .k { height: 52px; border: 0; border-radius: 10px; background: var(--bg3); color: var(--text); font-family: inherit; font-size: 20px; font-weight: 600; line-height: 1; cursor: pointer;
+  display: grid; place-items: center; transition: background .1s, transform .1s; }
+#osk .k svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+#osk .k:hover { background: #313644; }
+#osk .k.foc { background: #3a3f4d; box-shadow: 0 0 0 2px var(--bg2), 0 0 0 4px #fff, 0 0 16px 3px rgba(255, 255, 255, 0.3); transform: scale(1.04); }
+#osk .k-space, #osk .k-shift, #osk .k-sym, #osk .k-del { font-size: 15px; color: var(--dim); }
+#osk .k-space.foc, #osk .k-shift.foc, #osk .k-sym.foc, #osk .k-del.foc { color: var(--text); }
+#osk .k.on { background: var(--accent2); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+#osk .k-ok { background: var(--accent); font-size: 16px; }
+#osk .k-ok:hover, #osk .k-ok.foc { background: #e04864; }
+#osk .k-hints { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; font-size: 12.5px; color: var(--dim); }
+#osk .k-hints span { display: inline-flex; align-items: center; gap: 7px; }
+#osk .k-close { position: absolute; top: 10px; right: 12px; }
+body.kbd-on #hints { display: none; }
+body.htmlfull #osk { display: none; }

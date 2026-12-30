@@ -32,6 +32,7 @@ let tabs = [];              // { id, view, title, url, favicon, loading, audible
 let active = null;
 let seq = 0;
 let top = TOP;
+let kbH = 0; // hauteur du clavier à l'écran (manette), en bas de la fenêtre
 let overlay = false;        // menu ou panneau ouvert : la page est cachée (capture affichée derrière)
 let htmlFull = false;       // vidéo en plein écran dans la page
 let downloads = [];         // { id, name, path, received, total, state, item }
@@ -101,7 +102,7 @@ function layout() {
     if (!t.view) continue;
     const show = t.id === active && !overlay && t.url !== NEWTAB;
     t.view.setVisible(show);
-    if (show) t.view.setBounds(htmlFull ? { x: 0, y: 0, width: w, height: h } : { x: 0, y: top, width: w, height: Math.max(0, h - top) });
+    if (show) t.view.setBounds(htmlFull ? { x: 0, y: 0, width: w, height: h } : { x: 0, y: top, width: w, height: Math.max(0, h - top - kbH) });
   }
 }
 
@@ -368,6 +369,19 @@ ipcMain.on('bui:tab', (e, cmd, arg) => {
     case 'focusPage': if (wc && !overlay) wc.focus(); break;
   }
 });
+// clavier à l'écran : la page laisse la place en bas ; le texte tapé va au champ actif de la page
+ipcMain.on('bui:kbd', (e, h, page) => {
+  if (!fromUi(e)) return;
+  kbH = Math.max(0, Math.min(600, Math.round(Number(h) || 0)));
+  layout();
+  const t = cur();
+  if (page && kbH && t?.view && t.url !== NEWTAB) setTimeout(() => !t.view.webContents.isDestroyed() && t.view.webContents.send('browser:type', 'reveal'), 60);
+});
+ipcMain.on('bui:type', (e, cmd, text) => {
+  if (!fromUi(e) || !['text', 'del', 'enter'].includes(cmd)) return;
+  const t = cur();
+  if (t?.view && t.url !== NEWTAB) t.view.webContents.send('browser:type', cmd, String(text ?? '').slice(0, 64));
+});
 // menu ou panneau : capture de la page affichée derrière, puis page cachée le temps qu'il est ouvert
 ipcMain.handle('bui:overlay', async (e, on) => {
   if (!fromUi(e)) return null;
@@ -448,7 +462,11 @@ ipcMain.on('browser:pad', (e, cmd) => {
   const t = fromPage(e);
   if (!t || !bw) return;
   if (cmd === 'next' || cmd === 'prev') { if (tabs.length > 1) { const n = tabs.indexOf(t) + (cmd === 'next' ? 1 : -1); activate(tabs[(n + tabs.length) % tabs.length].id); } }
-  else if (['menu', 'omnibox', 'newtab'].includes(cmd)) { bw.webContents.focus(); bw.webContents.send('bui:cmd', cmd); }
+  else if (['menu', 'omnibox', 'newtab'].includes(cmd) || /^keyboard:(text|password|email|url|number)$/.test(cmd)) {
+    if (t.id !== active) return;
+    bw.webContents.focus();
+    bw.webContents.send('bui:cmd', 'pad:' + cmd); // vient de la manette : l'interface passe en mode manette
+  }
 });
 // clic de la manette (curseur virtuel) : vrai clic de souris à cet endroit de la page
 ipcMain.on('browser:click', (e, x, y) => {

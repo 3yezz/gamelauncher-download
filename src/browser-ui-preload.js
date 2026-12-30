@@ -5,6 +5,8 @@ const on = (ch) => (fn) => { const f = (_e, v) => fn(v); ipcRenderer.on(ch, f); 
 contextBridge.exposeInMainWorld('bapi', {
   ready: () => ipcRenderer.invoke('bui:ready'),
   layout: (h) => ipcRenderer.send('bui:layout', h),
+  kbd: (h, page) => ipcRenderer.send('bui:kbd', h, !!page),
+  type: (cmd, text) => ipcRenderer.send('bui:type', cmd, text),
   tab: (cmd, arg) => ipcRenderer.send('bui:tab', cmd, arg),
   overlay: (show) => ipcRenderer.invoke('bui:overlay', show),
   bookmark: (cmd, arg) => ipcRenderer.send('bui:bookmark', cmd, arg),

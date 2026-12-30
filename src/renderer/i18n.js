@@ -1033,7 +1033,9 @@
 "Enregistrer l’image":["Save image","Guardar imagen"],
 "Copier l’image":["Copy image","Copiar imagen"],
 "Tout sélectionner":["Select all","Seleccionar todo"],
-"Inspecter":["Inspect","Inspeccionar"]};
+"Inspecter":["Inspect","Inspeccionar"],
+"Aller":["Go","Ir"],
+"Fermer le clavier":["Close keyboard","Cerrar el teclado"]};
   const PATTERNS = [["Dernière session : {0}","Last session: {0}","Última sesión: {0}"],
 ["Ajouté le {0}","Added on {0}","Añadido el {0}"],
 ["Aucun jeu ne correspond à « {0} ».","No game matches “{0}”.","Ningún juego coincide con «{0}»."],

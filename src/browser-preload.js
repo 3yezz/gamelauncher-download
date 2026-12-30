@@ -1,7 +1,8 @@
 // Pages du navigateur : commandes à la manette (les pages web n'en ont pas)
 // Stick gauche : curseur (A = clic) · stick droit / croix : défiler · B : page précédente (ferme l'onglet s'il n'y en a
 // plus) · LB / RB : onglet précédent / suivant · Y : barre d'adresse · X : nouvel onglet · Menu : menu du navigateur ·
-// Affichage + Menu : fermer le navigateur
+// Affichage + Menu : fermer le navigateur. Un clic de la manette dans un champ de texte ouvre le clavier à l'écran
+// (interface du navigateur) ; le texte tapé arrive ici (browser:type) et s'insère dans ce champ.
 const { ipcRenderer } = require('electron');
 
 let prev = [];
@@ -16,6 +17,42 @@ function cursor() {
   cx = innerWidth / 2; cy = innerHeight / 2;
   return cur;
 }
+// champ de saisie (texte, mot de passe, zone de texte, contenu modifiable)
+const NOTEXT = /^(button|submit|reset|checkbox|radio|range|color|file|image|hidden|date|datetime-local|month|week|time)$/i;
+const editable = (el) => !!el && !el.disabled && !el.readOnly && (el.isContentEditable || el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !NOTEXT.test(el.type)));
+const deep = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
+let field = null;
+function fieldKind(el) {
+  const ty = (el.type || '').toLowerCase(), im = (el.inputMode || '').toLowerCase();
+  if (ty === 'password') return 'password';
+  if (ty === 'email' || im === 'email') return 'email';
+  if (ty === 'url' || im === 'url') return 'url';
+  if (ty === 'number' || ty === 'tel' || im === 'numeric' || im === 'decimal' || im === 'tel') return 'number';
+  return 'text';
+}
+ipcRenderer.on('browser:type', (_e, cmd, text) => {
+  const el = field?.isConnected ? field : deep();
+  if (!editable(el)) return;
+  if (cmd === 'reveal') { el.scrollIntoView({ block: 'center', inline: 'nearest' }); return; }
+  if (deep() !== el) el.focus({ preventScroll: true });
+  if (cmd === 'text') {
+    // execCommand : comme une vraie frappe (événements beforeinput / input des sites, annulation)
+    if (!document.execCommand('insertText', false, text) && 'setRangeText' in el) {
+      try { el.setRangeText(text, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length, 'end'); } catch { el.value += text; }
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+    }
+  } else if (cmd === 'del') {
+    if (!document.execCommand('delete') && 'value' in el) { el.value = el.value.slice(0, -1); el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' })); }
+  } else if (cmd === 'enter') {
+    const o = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
+    const go = el.dispatchEvent(new KeyboardEvent('keydown', o));
+    el.dispatchEvent(new KeyboardEvent('keypress', o));
+    el.dispatchEvent(new KeyboardEvent('keyup', o));
+    if (!go) return;
+    if (el.tagName === 'TEXTAREA' || el.isContentEditable) document.execCommand('insertText', false, '\n');
+    else if (el.form) { try { el.form.requestSubmit(); } catch { el.form.submit(); } }
+  }
+});
 // élément défilant sous le curseur (listes, panneaux), sinon la page
 function scrollable(el) {
   for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
@@ -50,7 +87,12 @@ function poll(now) {
     c.style.opacity = '1';
     shown = now;
   } else if (cur && now - shown > 4000) cur.style.opacity = '0';
-  if (down(0) && cur && cur.style.opacity === '1') { shown = now; ipcRenderer.send('browser:click', Math.round(cx), Math.round(cy)); }
+  if (down(0) && cur && cur.style.opacity === '1') {
+    shown = now;
+    ipcRenderer.send('browser:click', Math.round(cx), Math.round(cy));
+    // clic dans un champ de texte : clavier à l'écran
+    setTimeout(() => { const el = deep(); if (editable(el)) { field = el; ipcRenderer.send('browser:pad', 'keyboard:' + fieldKind(el)); } }, 120);
+  }
   // défilement
   const rx = dead(pad.axes[2]), ry = dead(pad.axes[3]);
   const sy = ry * 26 + (b[12] ? -20 : 0) + (b[13] ? 20 : 0) + (pad.buttons[6]?.value > 0.1 ? -pad.buttons[6].value * 40 : 0) + (pad.buttons[7]?.value > 0.1 ? pad.buttons[7].value * 40 : 0);
