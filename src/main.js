@@ -965,8 +965,22 @@ function openCloudWindow(g, webOnly = false) {
 }
 
 // ---------- Switch 2 (émulateur lichii) ----------
+// Fritchii livré avec Game Launcher (installateur : resources\switch2, sans recettes ni clés), copié au premier usage
+// dans les données de Game Launcher (dossier modifiable : clés, sauvegardes et réglages vont dans son dossier user)
+const SWITCH2_BUNDLED = !isMac && process.resourcesPath ? path.join(process.resourcesPath, 'switch2') : '';
+const SWITCH2_LOCAL = path.join(app.getPath('userData'), 'emulators', 'switch2', 'lichii.exe');
 const SWITCH2_DEFAULT = isMac ? mac.application('lichii')
-  : ['C:\\Console\\emulators\\Switch 2\\lichii.exe', 'E:\\Games\\Switch 2\\lichii.exe'].find((f) => fs.existsSync(f)) || 'E:\\Games\\Switch 2\\lichii.exe'; // console, sinon dossier habituel
+  : ['C:\\Console\\emulators\\Switch 2\\lichii.exe', 'E:\\Games\\Switch 2\\lichii.exe', SWITCH2_LOCAL].find((f) => fs.existsSync(f))
+    || (SWITCH2_BUNDLED && fs.existsSync(path.join(SWITCH2_BUNDLED, 'lichii.exe')) ? SWITCH2_LOCAL : 'E:\\Games\\Switch 2\\lichii.exe'); // console, dossier habituel, sinon celui livré
+let switch2Copy = null;
+function switch2Ready() {
+  if (isMac || emuPath() !== SWITCH2_LOCAL || fs.existsSync(SWITCH2_LOCAL) || !SWITCH2_BUNDLED || !fs.existsSync(path.join(SWITCH2_BUNDLED, 'lichii.exe'))) return Promise.resolve();
+  return (switch2Copy ||= new Promise((resolve, reject) => {
+    const c = spawn('robocopy.exe', [SWITCH2_BUNDLED, path.dirname(SWITCH2_LOCAL), '/E', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP'], { windowsHide: true });
+    c.on('error', reject);
+    c.on('close', (code) => (code < 8 ? resolve() : reject(new Error(`copie de l'émulateur Switch 2 impossible (${code})`))));
+  }).finally(() => { switch2Copy = null; }));
+}
 const ROM_EXT = new Set(['.nup', '.nsp', '.xci', '.nro']);
 const emuPath = () => library.settings?.switch2Emu || SWITCH2_DEFAULT;
 const emuUser = () => isMac ? path.join(app.getPath('appData'), 'lichii') : path.join(path.dirname(emuPath()), 'user');
@@ -1630,6 +1644,7 @@ async function launchGame(id) {
   const userArgs = (g.args || '').match(/(?:[^\s"]+|"[^"]*")+/g)?.map((a) => a.replace(/"/g, '')) || [];
 
   if (g.source === 'switch2') {
+    await switch2Ready();
     if (!fs.existsSync(emuPath())) throw new Error('Émulateur Switch 2 introuvable : ' + emuPath());
     if (!fs.existsSync(g.romPath)) throw new Error('Fichier du jeu introuvable : ' + g.romPath);
     const fsArg = library.settings?.switch2Fullscreen !== false ? ['-f'] : [];
@@ -2493,7 +2508,8 @@ ipcMain.handle('switch2:keys', async () => {
   return switch2Settings();
 });
 ipcMain.handle('switch2:info',() => ({ path: emuPath(), exists: fs.existsSync(emuPath()) }));
-ipcMain.handle('switch2:open', () => {
+ipcMain.handle('switch2:open', async () => {
+  await switch2Ready();
   if (!fs.existsSync(emuPath())) throw new Error('Émulateur Switch 2 introuvable : ' + emuPath());
   if (isMac) return mac.open(emuPath());
   spawn(emuPath(), [], { cwd: path.dirname(emuPath()), detached: true, stdio: 'ignore' }).unref();
