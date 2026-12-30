@@ -113,6 +113,14 @@ async function catalogFromFolder(rootId) {
   return { name: '', games };
 }
 
+// ---------- jaquettes automatiques (jeux sans image dans le dossier ou le catalogue) ----------
+// Consoles : base libre de libretro (thumbnails.libretro.com : boîte + écran-titre, noms No-Intro / Redump).
+// PC et Switch : SteamGridDB, si la clé est réglée (Paramètres › Clés et services).
+const LIBRETRO = { ps2: 'Sony - PlayStation 2', gba: 'Nintendo - Game Boy Advance', gamecube: 'Nintendo - GameCube', wii: 'Nintendo - Wii' };
+const artKey = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/&/g, 'and').toLowerCase().replace(/[^a-z0-9]+/g, '');
+// région préférée : Europe / France, puis États-Unis ; démos et prototypes écartés
+const regionScore = (n) => (/demo|beta|proto|taikenban|kiosk|sample/i.test(n) ? -9 : 0) + (/\((?:[^)]*\b)?(Europe|France)\b/i.test(n) ? 3 : /\bUSA\b/.test(n) ? 2 : /\bWorld\b/.test(n) ? 2 : 0) + (/\bFr\b/.test(n) ? 1 : 0);
+
 const slug = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
 // nom de dossier valide sous Windows
 const folderName = (s) => String(s || 'Jeu').replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/[. ]+$/, '').trim() || 'Jeu';
@@ -140,7 +148,62 @@ function normalize(raw) {
   return { name: String(raw?.name || ''), games };
 }
 
-module.exports = function shop({ app, ipcMain, send, fromWin, getLibrary, saveLibrary, pickPath, drives, refreshShelf, discInfo }) {
+module.exports = function shop({ app, ipcMain, send, fromWin, getLibrary, saveLibrary, pickPath, drives, refreshShelf, discInfo, sgdbLookup }) {
+  // listes de libretro (une par console et par type d'image), gardées 7 jours
+  const lists = new Map();
+  async function libretroList(sys, type) {
+    const k = sys + '/' + type;
+    if (lists.has(k)) return lists.get(k);
+    const file = path.join(app.getPath('userData'), 'shop-art', `${slug(sys)}-${type}.json`);
+    let names = null;
+    try { const c = JSON.parse(fs.readFileSync(file, 'utf8')); if (Date.now() - c.at < 7 * 86400000) names = c.names; } catch {}
+    if (!names) {
+      const r = await fetch(`https://thumbnails.libretro.com/${encodeURIComponent(sys)}/${type}/`, { signal: AbortSignal.timeout(20000) });
+      if (!r.ok) throw new Error('libretro ' + r.status);
+      names = [...(await r.text()).matchAll(/href="([^"?/]+\.png)"/g)].map((m) => decodeURIComponent(m[1]));
+      try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ at: Date.now(), names })); } catch {}
+    }
+    const index = new Map();
+    for (const n of names) { const key = artKey(n.replace(/\.png$/i, '')); (index.get(key) || index.set(key, []).get(key)).push(n); }
+    lists.set(k, index);
+    return index;
+  }
+  async function libretroArt(platform, name) {
+    const sys = LIBRETRO[platform];
+    if (!sys) return null;
+    const find = async (type) => {
+      const list = (await libretroList(sys, type)).get(artKey(name));
+      if (!list) return '';
+      const best = [...list].sort((a, b) => regionScore(b) - regionScore(a))[0];
+      return `https://thumbnails.libretro.com/${encodeURIComponent(sys)}/${type}/${encodeURIComponent(best)}`;
+    };
+    const cover = await find('Named_Boxarts');
+    const banner = await find('Named_Titles').catch(() => '') || await find('Named_Snaps').catch(() => '');
+    return cover || banner ? { cover, banner } : null;
+  }
+  // jaquettes trouvées, gardées 30 jours (une recherche sans résultat est refaite le lendemain)
+  const artFile = () => path.join(app.getPath('userData'), 'shop-art', 'found.json');
+  async function autoArt(games) {
+    let cache = {};
+    try { cache = JSON.parse(fs.readFileSync(artFile(), 'utf8')); } catch {}
+    let changed = false;
+    const todo = games.filter((g) => !g.cover);
+    await Promise.all(todo.map(async (g) => {
+      const k = g.platform + '|' + artKey(g.name);
+      let a = cache[k];
+      if (!a || Date.now() - a.at > (a.cover ? 30 : 1) * 86400000) {
+        let found = null;
+        try { found = await libretroArt(g.platform, g.name); } catch {}
+        if (!found?.cover && sgdbLookup) { try { const x = await sgdbLookup(g.name, g.platform); if (x?.cover) found = { cover: x.cover, banner: x.hero || found?.banner || '' }; } catch {} }
+        a = cache[k] = { cover: found?.cover || '', banner: found?.banner || '', at: Date.now() };
+        changed = true;
+      }
+      if (a.cover) g.cover = a.cover;
+      if (!g.banner || g.banner === g.cover) g.banner = a.banner || g.cover;
+    }));
+    if (changed) { try { fs.mkdirSync(path.dirname(artFile()), { recursive: true }); fs.writeFileSync(artFile(), JSON.stringify(cache)); } catch {} }
+  }
+
   const cacheFile = () => path.join(app.getPath('userData'), 'shop-catalog.json');
   const jobs = new Map(); // id → { abort, child, state }
   let catalog = null;
@@ -169,11 +232,14 @@ module.exports = function shop({ app, ipcMain, send, fromWin, getLibrary, saveLi
         try { raw = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new Error('ce lien ne donne pas un fichier JSON (fichier partagé « Tous les utilisateurs disposant du lien » ?)'); }
       }
       catalog = { ...normalize(raw), url, error: null, at: Date.now() };
+      let timer;
+      await Promise.race([autoArt(catalog.games), new Promise((r) => { timer = setTimeout(r, 25000); })]); // pas plus de 25 s d'attente
+      clearTimeout(timer);
       try { fs.writeFileSync(cacheFile(), JSON.stringify(raw)); } catch {}
     } catch (e) {
       // hors ligne : dernier catalogue connu
       let cached = null;
-      try { cached = normalize(JSON.parse(fs.readFileSync(cacheFile(), 'utf8'))); } catch {}
+      try { cached = normalize(JSON.parse(fs.readFileSync(cacheFile(), 'utf8'))); await autoArt(cached.games).catch(() => {}); } catch {}
       catalog = { ...(cached || { games: [] }), url, error: 'Catalogue indisponible : ' + e.message, offline: !!cached };
     }
     return catalog;

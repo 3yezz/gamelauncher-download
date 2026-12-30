@@ -2677,6 +2677,12 @@ const bluetooth = isMac ? null : require('./bluetooth');
 const fromWin = (event) => event.sender === win?.webContents;
 // Boutique (catalogue Google Drive) : téléchargement et installation des jeux
 require('./shop')({ app, ipcMain, send, fromWin, getLibrary: () => library, saveLibrary, pickPath, drives: () => files.drives(), discInfo,
+  // jaquette de la boutique par SteamGridDB (si la clé est réglée) : jeux PC et Switch, sans image dans le catalogue
+  sgdbLookup: async (name, platform) => {
+    if (!library.settings?.sgdbKey) return null;
+    const art = await sgdbArt({ name, source: platform === 'pc' ? 'manual' : platform });
+    return { cover: art.covers[0]?.url, hero: art.heroes[0]?.url };
+  },
   refreshShelf: () => send('art:updated', library.games) });
 ipcMain.handle('bt:scan', (event) => (bluetooth && fromWin(event) ? bluetooth.scan() : { radio: 'unsupported', found: [], paired: [] }));
 ipcMain.handle('bt:pair', (event, id) => (bluetooth && fromWin(event) ? bluetooth.pair(String(id)) : { ok: false }));

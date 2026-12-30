@@ -133,7 +133,7 @@ function renderShop(soft) {
   shopList().forEach((g, i) => {
     const rr = r + Math.floor(i / SHOP_COLS), cc = i % SHOP_COLS;
     const st = g.state.phase;
-    html += `<button class="sh-card${foc(rr, cc)}" data-sh="game" data-id="${g.id}"><span class="sh-cover" style="--img:url('${esc(g.cover)}')"></span>
+    html += `<button class="sh-card${foc(rr, cc)}" data-sh="game" data-id="${g.id}"><span class="sh-cover" style="--img:url('${esc(g.cover)}')">${g.cover ? '' : `<span class="sh-noimg"><b>${esc(g.name)}</b><small>${esc(g.category)}</small></span>`}</span>
       <b>${esc(g.name)}</b><small class="st-${st}" data-state="${g.id}">${esc(stateLabel(g.state, g))}</small></button>`;
   });
   html += '</div></div>';

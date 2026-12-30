@@ -936,3 +936,9 @@ body.shop-on .hints { z-index: 46; }
 .sh-wbox .mi small { display: block; color: #9aa1ab; font-size: 13px; }
 .sh-wbox .mi.low small { color: #ff8b9a; }
 .sh-wbox .mi b { font-weight: 600; }
+
+/* boutique : jeu sans jaquette (nom et plateforme) */
+.sh-noimg { display: flex; flex-direction: column; justify-content: flex-end; gap: calc(var(--u) * 8); height: 100%; box-sizing: border-box; padding: 12%;
+  background: linear-gradient(160deg, #2e3544, #161a22 70%); text-align: left; }
+.sh-noimg b { font-size: max(15px, calc(var(--u) * 26)); line-height: 1.15; }
+.sh-noimg small { color: #a9adb5; font-size: max(11px, calc(var(--u) * 16)); text-transform: uppercase; letter-spacing: .08em; }
