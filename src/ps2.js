@@ -31,6 +31,9 @@ const PAD = {
   RLeft: 'SDL-0/-RightX', LargeMotor: 'SDL-0/LargeMotor', SmallMotor: 'SDL-0/SmallMotor',
 };
 const BIOS_EXT = /\.(bin|rom\d?|mec|nvm)$/i;
+// PCSX2 installé avec le système de la console (C:\\Console\\emulators) : copié pour chaque profil, sans téléchargement
+const SYSTEM_DIR = 'C:\\Console\\emulators\\PCSX2';
+const fromSystem = () => process.platform === 'win32' && fs.existsSync(path.join(SYSTEM_DIR, 'pcsx2-qt.exe'));
 
 module.exports = function ps2({ app, send }) {
   const dir = () => path.join(app.getPath('userData'), 'emulators', 'pcsx2');
@@ -83,7 +86,7 @@ module.exports = function ps2({ app, send }) {
     const i = installed() && fs.existsSync(iniFile()) ? ini() : null;
     const values = {};
     for (const [k, [sec, key]] of Object.entries(SETTINGS)) values[k] = (i && get(i, sec, key)) ?? DEFAULTS[k];
-    return { installed: installed(), version: VERSION, size: SIZE, installing: job, bios: biosFiles(), biosName: (i && get(i, 'Filenames', 'BIOS')) || '', values, choices: Object.fromEntries(Object.entries(SETTINGS).map(([k, v]) => [k, v[2]])) };
+    return { installed: installed(), local: fromSystem(), version: VERSION, size: SIZE, installing: job, bios: biosFiles(), biosName: (i && get(i, 'Filenames', 'BIOS')) || '', values, choices: Object.fromEntries(Object.entries(SETTINGS).map(([k, v]) => [k, v[2]])) };
   }
   function setValue(key, value) {
     const d = SETTINGS[key];
@@ -153,27 +156,37 @@ module.exports = function ps2({ app, send }) {
     const archive = tmp + '.7z';
     try {
       fs.mkdirSync(tmp, { recursive: true });
-      const res = await fetch(URL, { signal: AbortSignal.timeout(10 * 60000) });
-      if (!res.ok) throw new Error(`téléchargement de PCSX2 refusé (${res.status})`);
-      job.total = Number(res.headers.get('content-length')) || SIZE;
-      const out = fs.openSync(archive, 'w');
-      let last = 0;
-      try {
-        for await (const chunk of res.body) {
-          fs.writeSync(out, chunk);
-          job.got += chunk.length;
-          if (Date.now() - last > 300) { last = Date.now(); send('ps2:progress', job); }
-        }
-      } finally { fs.closeSync(out); }
-      if (job.got < job.total) throw new Error('téléchargement interrompu');
-      job.extract = true;
-      send('ps2:progress', job);
-      await new Promise((resolve, reject) => {
-        const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
-        const c = spawn(tar, ['-xf', archive, '-C', tmp], { windowsHide: true });
-        c.on('error', reject);
-        c.on('close', (code) => (code === 0 ? resolve() : reject(new Error('décompression de PCSX2 impossible'))));
-      });
+      if (fromSystem()) {
+        job.extract = true;
+        send('ps2:progress', job);
+        await new Promise((resolve, reject) => {
+          const c = spawn('robocopy.exe', [SYSTEM_DIR, tmp, '/E', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP'], { windowsHide: true });
+          c.on('error', reject);
+          c.on('close', (code) => (code < 8 ? resolve() : reject(new Error(`copie de PCSX2 impossible (${code})`))));
+        });
+      } else {
+        const res = await fetch(URL, { signal: AbortSignal.timeout(10 * 60000) });
+        if (!res.ok) throw new Error(`téléchargement de PCSX2 refusé (${res.status})`);
+        job.total = Number(res.headers.get('content-length')) || SIZE;
+        const out = fs.openSync(archive, 'w');
+        let last = 0;
+        try {
+          for await (const chunk of res.body) {
+            fs.writeSync(out, chunk);
+            job.got += chunk.length;
+            if (Date.now() - last > 300) { last = Date.now(); send('ps2:progress', job); }
+          }
+        } finally { fs.closeSync(out); }
+        if (job.got < job.total) throw new Error('téléchargement interrompu');
+        job.extract = true;
+        send('ps2:progress', job);
+        await new Promise((resolve, reject) => {
+          const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+          const c = spawn(tar, ['-xf', archive, '-C', tmp], { windowsHide: true });
+          c.on('error', reject);
+          c.on('close', (code) => (code === 0 ? resolve() : reject(new Error('décompression de PCSX2 impossible'))));
+        });
+      }
       // archive avec ou sans dossier racine
       let src = tmp;
       if (!fs.existsSync(path.join(src, 'pcsx2-qt.exe'))) {
@@ -185,6 +198,10 @@ module.exports = function ps2({ app, send }) {
       fs.mkdirSync(dir(), { recursive: true });
       for (const n of fs.readdirSync(src)) {
         const to = path.join(dir(), n);
+        if (/^(bios|inis|memcards|sstates)$/i.test(n) && fs.existsSync(to)) { // déjà là : on garde ceux du profil
+          if (n.toLowerCase() === 'bios') for (const f of fs.readdirSync(path.join(src, n))) if (!fs.existsSync(path.join(to, f))) fs.renameSync(path.join(src, n, f), path.join(to, f));
+          continue;
+        }
         fs.rmSync(to, { recursive: true, force: true });
         fs.renameSync(path.join(src, n), to);
       }
@@ -201,5 +218,5 @@ module.exports = function ps2({ app, send }) {
     return state();
   }
 
-  return { exe, dir, installed, prepare, args, state, setValue, importBios, setBios, install, biosFiles, VERSION };
+  return { exe, dir, installed, prepare, args, state, setValue, importBios, setBios, install, biosFiles, fromSystem, VERSION };
 };

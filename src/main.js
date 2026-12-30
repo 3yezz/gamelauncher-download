@@ -965,7 +965,8 @@ function openCloudWindow(g, webOnly = false) {
 }
 
 // ---------- Switch 2 (émulateur lichii) ----------
-const SWITCH2_DEFAULT = isMac ? mac.application('lichii') : 'E:\\Games\\Switch 2\\lichii.exe';
+const SWITCH2_DEFAULT = isMac ? mac.application('lichii')
+  : ['C:\\Console\\emulators\\Switch 2\\lichii.exe', 'E:\\Games\\Switch 2\\lichii.exe'].find((f) => fs.existsSync(f)) || 'E:\\Games\\Switch 2\\lichii.exe'; // console, sinon dossier habituel
 const ROM_EXT = new Set(['.nup', '.nsp', '.xci', '.nro']);
 const emuPath = () => library.settings?.switch2Emu || SWITCH2_DEFAULT;
 const emuUser = () => isMac ? path.join(app.getPath('appData'), 'lichii') : path.join(path.dirname(emuPath()), 'user');
@@ -1146,6 +1147,9 @@ function syncSwitch2Stats() {
 }
 
 // ---------- Émulateurs rétro (GBA : VisualBoyAdvance-M, GameCube/Wii : Dolphin) ----------
+// émulateurs installés avec le système de la console (C:\Console\emulators), sinon dossiers habituels
+const CONSOLE_EMUS = 'C:\\Console\\emulators';
+const firstExisting = (...p) => p.find((f) => fs.existsSync(f)) || p[p.length - 1];
 const EMUS = {
   gba: {
     exe: 'E:\\Games\\GBA\\visualboyadvance-m.exe',
@@ -1153,7 +1157,7 @@ const EMUS = {
     args: (_full, rom) => [rom], // plein écran : voir vbaFullscreen()
   },
   dolphin: {
-    exe: 'E:\\Games\\Dolphin-x64\\Dolphin.exe',
+    exe: firstExisting(`${CONSOLE_EMUS}\\Dolphin\\Dolphin.exe`, 'E:\\Games\\Dolphin-x64\\Dolphin.exe'),
     ext: ['.iso', '.rvz', '.gcm', '.gcz', '.wbfs', '.ciso', '.wia', '.wad'],
     // -b : Dolphin se ferme avec le jeu (le temps de jeu est compté jusque-là)
     args: (full, rom) => ['-b', ...(full ? ['-C', 'Dolphin.Display.Fullscreen=True'] : []), '-e', rom],
@@ -1632,6 +1636,7 @@ async function launchGame(id) {
   } else if (EMU_OF[g.source]) {
     const emu = EMU_OF[g.source];
     const builtinPs2 = emu === 'ps2' && ps2Builtin();
+    if (builtinPs2 && !ps2Emu.installed() && ps2Emu.fromSystem()) { await ps2Emu.install(); }
     if (builtinPs2 && !ps2Emu.installed()) throw new Error('Installez d’abord l’émulateur PS2 intégré : Paramètres › Émulateurs');
     if (builtinPs2 && !ps2Emu.biosFiles().length) throw new Error('Ajoutez le BIOS de votre PS2 : Paramètres › Émulateurs › BIOS PS2');
     if (!fs.existsSync(retroExe(emu))) throw new Error('Émulateur introuvable : ' + retroExe(emu));
@@ -2634,6 +2639,10 @@ app.whenReady().then(() => {
   gbaPlayer = require('./gba')({ app, ipcMain, BrowserWindow, protocol, getLibrary: () => library, saveLibrary, send, running,
     onEnded: () => { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.focus(); } } });
   if (wifiSetup) return createWindow(); // ni recherche de jeux, ni mise à jour : seulement le Wi-Fi
+  // émulateur PS2 intégré : copié pour ce profil depuis celui installé avec le système (C:\Console\emulators)
+  if (ps2Builtin() && !ps2Emu.installed() && ps2Emu.fromSystem()) {
+    ps2Emu.install().then(() => mergeScanned(scanRetro())).catch((e) => console.error('PCSX2 de la console :', e.message));
+  }
   // les jeux Switch 2 sont ajoutés automatiquement à chaque démarrage
   try {
     pruneMissingSwitch2();
