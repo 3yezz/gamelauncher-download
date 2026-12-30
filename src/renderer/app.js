@@ -1303,6 +1303,7 @@ function settingsCatItems(cat) {
       { label: 'PS2 / Wii / GameCube en plein écran', toggle: st.retroFullscreen !== false, act: toggleRetroFullscreen, keep: true },
     ] : [
       ...switch2Items(),
+      ...ps2Items(),
       { section: 'Affichage' },
       { label: 'Switch 2 en plein écran', toggle: st.switch2Fullscreen !== false, act: toggleSwitch2Fullscreen, keep: true },
       { label: 'PS2 / Wii / GameCube / GBA en plein écran', toggle: st.retroFullscreen !== false, act: toggleRetroFullscreen, keep: true },
@@ -1310,8 +1311,8 @@ function settingsCatItems(cat) {
         act: async () => { S.settings = await api.setSettings({ gbaBuiltin: st.gbaBuiltin === false }); } },
       { section: 'Langue' },
       { label: 'Dolphin en français', desc: 'Menus et jeux Wii / GameCube', toggle: st.dolphinFr === true, act: () => toggleEmuLang('dolphin'), keep: true },
-      { label: 'PCSX2 en français', desc: 'Menus de l’émulateur', toggle: st.ps2Fr === true, act: () => toggleEmuLang('ps2'), keep: true },
-      { label: 'Langue des jeux PS2…', desc: 'Se règle dans le BIOS de la PS2', arrow: true, act: openPs2Bios },
+      st.ps2Builtin === false && { label: 'PCSX2 en français', desc: 'Menus de l’émulateur', toggle: st.ps2Fr === true, act: () => toggleEmuLang('ps2'), keep: true },
+      st.ps2Builtin === false && { label: 'Langue des jeux PS2…', desc: 'Se règle dans le BIOS de la PS2', arrow: true, act: openPs2Bios },
       { section: 'Commandes et réglages' },
       { label: 'Commandes des émulateurs', desc: 'Touches clavier et boutons de manette', arrow: true, act: openControls, keep: true },
       { label: 'Changer l’émulateur Switch 2…', desc: 'Choisir un autre programme', act: pickEmulator },
@@ -1397,6 +1398,7 @@ function closeMenu() {
   m.classList.remove('on');
   document.body.classList.remove('settings-on');
   S.sw2 = null; // relu à la prochaine ouverture (l'émulateur a pu changer ses réglages)
+  if (!S.ps2?.installing) S.ps2 = null;
   setTimeout(() => S.overlay !== 'menu' && m.classList.add('hidden'), 260);
   updateUI();
 }
@@ -2071,6 +2073,82 @@ function loadSwitch2() {
     S.sw2Loading = false;
     if (S.overlay === 'menu') renderMenu();
   });
+}
+// ---------- PS2 : émulateur intégré (PCSX2 installé et configuré par Game Launcher) ----------
+const PS2_LABELS = {
+  upscale: { 1: 'Native (PS2)', 2: '2x (720p)', 3: '3x (1080p)', 4: '4x (1440p)', 6: '6x (4K)' },
+  aspect: { 'Auto 4:3/3:2': 'Auto (4:3)', '4:3': '4:3', '16:9': '16:9', Stretch: 'Étirer' },
+  widescreen: { false: 'Non', true: 'Oui' },
+  renderer: { '-1': 'Automatique', 14: 'Vulkan', 3: 'Direct3D 11', 15: 'Direct3D 12', 12: 'OpenGL' },
+};
+function loadPs2() {
+  if (S.ps2Loading) return;
+  S.ps2Loading = true;
+  api.ps2emu('state').then((r) => { S.ps2 = r; }, () => { S.ps2 = { installed: false }; }).finally(() => {
+    S.ps2Loading = false;
+    if (S.overlay === 'menu') renderMenu();
+  });
+}
+api.onPs2Progress((p) => {
+  if (!S.ps2) return;
+  S.ps2.installing = p;
+  if (S.overlay === 'menu') renderMenu();
+});
+async function ps2Install() {
+  if (S.ps2?.installing) return;
+  S.ps2 = { ...S.ps2, installing: { got: 0, total: S.ps2?.size || 0 } };
+  renderMenu();
+  try {
+    S.ps2 = await api.ps2emu('install');
+    S.games = await api.list();
+    rebuildList(current()?.id);
+    toast(S.ps2.bios.length ? 'Émulateur PS2 installé' : 'Émulateur PS2 installé : ajoutez maintenant le BIOS de votre PS2');
+  } catch (e) { S.ps2 = { ...S.ps2, installing: null }; toast(cleanErr(e), true); }
+  if (S.overlay === 'menu') renderMenu();
+}
+async function ps2ImportBios(folder) {
+  try {
+    const r = await api.ps2emu('importBios', folder);
+    if (r) { S.ps2 = r.state; toast(r.count > 1 ? `${r.count} BIOS importés` : 'BIOS importé'); }
+  } catch (e) { toast(cleanErr(e), true); }
+}
+function ps2Items() {
+  const st = S.settings;
+  const head = { section: 'PS2 (intégré)' };
+  const toggle = { label: 'PS2 : émulateur intégré', desc: st.ps2Builtin !== false ? 'PCSX2 installé et réglé par Game Launcher : seul le jeu s’affiche' : 'Les jeux PS2 s’ouvrent avec votre PCSX2', toggle: st.ps2Builtin !== false, keep: true,
+    act: async () => { S.settings = await api.setSettings({ ps2Builtin: st.ps2Builtin === false }); S.ps2 = null; } };
+  if (st.ps2Builtin === false) return [head, toggle];
+  const p = S.ps2;
+  if (!p) { loadPs2(); return [head, toggle, { note: 'Chargement…' }]; }
+  if (p.installing) {
+    const i = p.installing, pct = i.total ? Math.floor((i.got / i.total) * 100) : 0;
+    return [head, toggle, { label: 'Installation de PCSX2…', desc: i.extract ? 'Décompression' : 'Téléchargement depuis pcsx2.net (GitHub)', value: i.extract ? '…' : pct + ' %', keep: true, act: () => {} }];
+  }
+  if (!p.installed) {
+    return [head, toggle, { label: 'Installer l’émulateur PS2', desc: `PCSX2 ${p.version}, logiciel libre (${Math.round(p.size / 1e6)} Mo). Le BIOS et les sauvegardes d’un PCSX2 déjà présent sont repris`, arrow: true, keep: true, act: ps2Install }];
+  }
+  const cyc = (key, label, desc) => {
+    const list = p.choices[key], cur = p.values[key];
+    return { label, desc, value: PS2_LABELS[key][cur] ?? String(cur), cycle: true, keep: true,
+      act: async () => {
+        try { S.ps2 = await api.ps2emu('set', key, list[(list.indexOf(cur) + 1) % list.length]); } catch (e) { toast(cleanErr(e), true); }
+      } };
+  };
+  const bios = p.bios || [];
+  return [
+    head, toggle,
+    { label: 'BIOS PS2', desc: bios.length ? p.biosName || bios[0] : 'Indispensable : le fichier .bin du BIOS de votre propre PS2', ok: !!bios.length, value: bios.length ? 'Installé' : 'À importer', keep: true, act: () => ps2ImportBios(false) },
+    { label: 'Importer un dossier de BIOS…', desc: 'Tous les BIOS d’un dossier', keep: true, act: () => ps2ImportBios(true) },
+    bios.length > 1 && { label: 'BIOS utilisé', desc: 'Région de la console émulée', value: (p.biosName || bios[0]).replace(/\.bin$/i, ''), cycle: true, keep: true,
+      act: async () => { try { S.ps2 = await api.ps2emu('setBios', bios[(bios.indexOf(p.biosName) + 1) % bios.length]); } catch (e) { toast(cleanErr(e), true); } } },
+    cyc('upscale', 'Résolution', 'Plus haut = plus net, mais plus exigeant pour la carte graphique'),
+    cyc('aspect', 'Format d’image', 'Auto : celui du jeu'),
+    cyc('widescreen', 'Écran large (16:9)', 'Correctifs écran large, pour les jeux qui en ont'),
+    cyc('renderer', 'Rendu graphique', 'Automatique convient presque toujours'),
+    { label: 'Langue des jeux PS2…', desc: 'Se règle dans le BIOS de la PS2', arrow: true, act: openPs2Bios },
+    { note: 'En jeu : bouton Xbox (ou Affichage + Menu) pour le menu de pause (sauvegarder, charger, quitter).' },
+    { label: 'Réglages avancés de PCSX2…', desc: 'Ouvre l’interface de l’émulateur', arrow: true, act: () => api.ps2emu('open').catch((e) => toast(cleanErr(e), true)) },
+  ].filter(Boolean);
 }
 function switch2Items() {
   const sw = S.sw2;

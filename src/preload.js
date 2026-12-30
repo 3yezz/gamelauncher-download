@@ -86,6 +86,8 @@ contextBridge.exposeInMainWorld('launcher', {
   controlsReset: (id) => ipcRenderer.invoke('controls:reset', id),
   emuLangSet: (emu, fr) => ipcRenderer.invoke('emuLang:set', emu, fr),
   ps2Bios: () => ipcRenderer.invoke('ps2:bios'),
+  ps2emu: (cmd, ...a) => ipcRenderer.invoke('ps2emu:' + cmd, ...a), // state, install, set, importBios, setBios, open
+  onPs2Progress: (cb) => ipcRenderer.on('ps2:progress', (_e, p) => cb(p)),
   macEmulator: (id, choose) => ipcRenderer.invoke('mac:emulator', id, choose),
   switch2Info: () =>ipcRenderer.invoke('switch2:info'),
   switch2Open: () => ipcRenderer.invoke('switch2:open'),

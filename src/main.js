@@ -1168,7 +1168,13 @@ const EMUS = {
 const EMU_OF = { gba: 'gba', gamecube: 'dolphin', wii: 'dolphin', ps2: 'ps2' };
 let gbaPlayer = null; // émulateur GBA intégré (gba.js), sauf si VisualBoyAdvance-M est choisi dans les Paramètres
 const gbaBuiltin = () => library.settings?.gbaBuiltin !== false;
-const retroExe = (emu) => library.settings?.emus?.[emu] || (isMac ? mac.application({ gba: 'VisualBoyAdvance-M', dolphin: 'Dolphin', ps2: 'PCSX2' }[emu]) : EMUS[emu].exe);
+// émulateur PS2 intégré (ps2.js : PCSX2 installé et configuré par Game Launcher), sauf si un autre PCSX2 est choisi
+const ps2Emu = require('./ps2')({ app, send });
+const ps2Builtin = () => !isMac && library.settings?.ps2Builtin !== false;
+// PCSX2 déjà installé ailleurs (choisi dans les Paramètres, ou dossier habituel) : repris par l'émulateur intégré
+const ps2External = () => library.settings?.emus?.ps2 || ['H:\\Games\\PCSX2\\pcsx2-qt.exe', EMUS.ps2.exe].find((p) => fs.existsSync(p)) || EMUS.ps2.exe;
+const retroExe = (emu) => (emu === 'ps2' && ps2Builtin() ? ps2Emu.exe()
+  : (emu === 'ps2' && !isMac ? ps2External() : library.settings?.emus?.[emu] || (isMac ? mac.application({ gba: 'VisualBoyAdvance-M', dolphin: 'Dolphin', ps2: 'PCSX2' }[emu]) : EMUS[emu].exe)));
 
 // Émulateur « portable » (sa config est dans son dossier) mais sans le fichier qui l'indique :
 // il partirait sur une config vide dans Documents et rouvrirait son assistant de démarrage
@@ -1625,14 +1631,19 @@ async function launchGame(id) {
     gbaPlayer.open(g, { fullscreen: library.settings?.retroFullscreen !== false });
   } else if (EMU_OF[g.source]) {
     const emu = EMU_OF[g.source];
+    const builtinPs2 = emu === 'ps2' && ps2Builtin();
+    if (builtinPs2 && !ps2Emu.installed()) throw new Error('Installez d’abord l’émulateur PS2 intégré : Paramètres › Émulateurs');
+    if (builtinPs2 && !ps2Emu.biosFiles().length) throw new Error('Ajoutez le BIOS de votre PS2 : Paramètres › Émulateurs › BIOS PS2');
     if (!fs.existsSync(retroExe(emu))) throw new Error('Émulateur introuvable : ' + retroExe(emu));
     if (!fs.existsSync(g.romPath)) throw new Error('Fichier du jeu introuvable : ' + g.romPath);
     ensurePortable(emu);
     // langue choisie dans les Paramètres (au cas où l'émulateur l'aurait perdue)
     const fr = library.settings?.[emu === 'ps2' ? 'ps2Fr' : 'dolphinFr'];
-    if (!isMac && fr !== undefined && emu !== 'gba') { try { applyEmuLanguage(emu, fr); } catch {} }
+    if (!isMac && fr !== undefined && emu !== 'gba' && !builtinPs2) { try { applyEmuLanguage(emu, fr); } catch {} }
     const full = library.settings?.retroFullscreen !== false;
-    const child = trackProcess(g, retroExe(emu), [...userArgs, ...EMUS[emu].args(full, g.romPath)]);
+    // PS2 intégré : configuration écrite par Game Launcher (manette, langue de Game Launcher, plein écran), sans interface
+    if (builtinPs2) ps2Emu.prepare({ lang: library.settings?.lang || app.getLocale().slice(0, 2), fullscreen: full });
+    const child = trackProcess(g, retroExe(emu), [...userArgs, ...(builtinPs2 ? ps2Emu.args(full, g.romPath) : EMUS[emu].args(full, g.romPath))]);
     if (!isMac && full && emu === 'gba' && child.pid) vbaFullscreen(child.pid);
   } else if (g.source === 'xbox') {
     if (isMac) { await openXboxStore(g); return g; }
@@ -2315,6 +2326,33 @@ ipcMain.handle('emuLang:set',(_e, emu, fr) => {
   saveLibrary(library);
   return library.settings;
 });
+// ---------- émulateur PS2 intégré (ps2.js) ----------
+const ps2Busy = () => [...running.keys()].some((id) => EMU_OF[library.games.find((g) => g.id === id)?.source] === 'ps2');
+ipcMain.handle('ps2emu:state', () => ps2Emu.state());
+ipcMain.handle('ps2emu:install', async () => {
+  if (ps2Busy()) throw new Error('Fermez d’abord le jeu PS2 en cours');
+  const r = await ps2Emu.install({ adopt: ps2External() });
+  mergeScanned(scanRetro());
+  return r;
+});
+ipcMain.handle('ps2emu:set', (_e, key, value) => {
+  if (ps2Busy()) throw new Error('Fermez d’abord le jeu PS2 en cours');
+  return ps2Emu.setValue(key, value);
+});
+// BIOS de la console de l'utilisateur : un fichier .bin, ou un dossier qui en contient
+ipcMain.handle('ps2emu:importBios', async (_e, folder) => {
+  const src = await pickPath(folder ? { title: 'Dossier du BIOS de votre PS2', folder: true } : { title: 'BIOS de votre PS2 (fichier .bin)', filters: [{ name: 'BIOS PS2', extensions: ['bin'] }] });
+  if (!src) return null;
+  return { count: ps2Emu.importBios(src), state: ps2Emu.state() };
+});
+ipcMain.handle('ps2emu:setBios', (_e, name) => ps2Emu.setBios(name));
+// réglages avancés : interface de PCSX2
+ipcMain.handle('ps2emu:open', () => {
+  if (!ps2Emu.installed()) throw new Error('Émulateur PS2 non installé');
+  ps2Emu.prepare({ lang: library.settings?.lang || app.getLocale().slice(0, 2), fullscreen: false });
+  spawn(ps2Emu.exe(), [], { cwd: ps2Emu.dir(), detached: true, stdio: 'ignore' }).unref();
+});
+
 // BIOS de la PS2 : c'est là que se choisit la langue des jeux PS2
 ipcMain.handle('ps2:bios', () => {
   const exe = retroExe('ps2');
@@ -2339,7 +2377,7 @@ function iniGet(text, section, key) {
   const v = m?.[1].match(new RegExp(`^${key}=(.*)$`, 'm'));
   return v ? v[1].trim() : undefined;
 }
-function iniSet(text, section, key, value) {
+function qtIniSet(text, section, key, value) {
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const re = new RegExp(`(^\\[${section}\\]\\r?\\n)([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))`, 'm');
   const lines = [`${key}\\default=false`, `${key}=${value}`];
@@ -2375,7 +2413,7 @@ ipcMain.handle('switch2:set', (_e, key, value) => {
   if ([...running.keys()].some((id) => library.games.find((g) => g.id === id)?.source === 'switch2')) throw new Error('Fermez d’abord le jeu Switch 2 en cours');
   const ini = emuIni();
   if (!fs.existsSync(ini)) throw new Error('Configuration de l’émulateur introuvable : lancez-le une fois');
-  fs.writeFileSync(ini, iniSet(fs.readFileSync(ini, 'utf8'), d.section, key, value));
+  fs.writeFileSync(ini, qtIniSet(fs.readFileSync(ini, 'utf8'), d.section, key, value));
   // les builds Fritchii gardent aussi leurs réglages dans frizti.ini : même valeur, pour qu'ils ne la remplacent pas
   if (d.frizti && fs.existsSync(emuFrizti())) {
     const f = fs.readFileSync(emuFrizti(), 'utf8');

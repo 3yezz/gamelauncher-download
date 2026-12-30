@@ -53,3 +53,10 @@ L'émulateur GBA intégré (renderer/gba/mgba : mgba.js, mgba.wasm, mgba.data, m
 @thenick775/mgba-wasm 2.7.1, non modifié. mGBA est distribué sous la Mozilla Public License 2.0
 (https://mozilla.org/MPL/2.0/) ; son code source est disponible aux adresses ci-dessus.
 Copyright (c) 2013-2026 Jeffrey Pfau et les contributeurs de mGBA.
+
+PCSX2 (émulateur PS2 intégré)
+  Licence : GPL-3.0 — https://github.com/PCSX2/pcsx2
+  Non inclus dans Game Launcher : la version officielle (v2.8.2, Windows x64) est téléchargée depuis
+  https://github.com/PCSX2/pcsx2/releases à la demande de l'utilisateur, puis installée dans le dossier
+  de données de Game Launcher (emulators\pcsx2). Le BIOS de la PS2 n'est pas fourni : il vient de la console
+  de l'utilisateur.
