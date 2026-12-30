@@ -1,0 +1,2 @@
+# mGBA (émulateur GBA intégré) : fichiers à garder octet pour octet
+src/renderer/gba/mgba/* -text
