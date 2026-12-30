@@ -125,7 +125,8 @@ function renderRail() {
     ${item('installed', 'books', 'Installés', v === 'installed')}
     ${item('downloads', 'download', 'Téléchargements', v === 'downloads')}
     <span class="bt-grow"></span>
-    ${item('link', 'link', 'Catalogue', false)}</nav>`;
+    ${item('link', 'link', 'Catalogue', false)}
+    ${item('exit', 'back', 'Retour', false)}</nav>`;
 }
 function heroHtml(h) {
   return `<span class="bt-htxt"><b>${esc(h.name)}</b><small>${esc([h.category, h.developer].filter(Boolean).join(' · '))}</small></span>
@@ -386,6 +387,7 @@ function shopOpenKey(k) {
   const sh = S.shop;
   if (!k) return;
   if (k === 'url' || k === 'r:link') return askShopUrl();
+  if (k === 'r:exit') { Object.assign(sh, { where: null, detail: null, view: 'home' }); return closeShop(); } // sortir de la boutique
   if (k.startsWith('r:')) { const v = k.slice(2); return shopView(v.startsWith('cat:') ? v.slice(4) : v); }
   if (k === 'search') return shopSearch();
   if (k === 'installed' || k === 'downloads') return shopView(k);
