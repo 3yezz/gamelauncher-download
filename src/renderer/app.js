@@ -1306,6 +1306,8 @@ function settingsCatItems(cat) {
       { section: 'Affichage' },
       { label: 'Switch 2 en plein écran', toggle: st.switch2Fullscreen !== false, act: toggleSwitch2Fullscreen, keep: true },
       { label: 'PS2 / Wii / GameCube / GBA en plein écran', toggle: st.retroFullscreen !== false, act: toggleRetroFullscreen, keep: true },
+      { label: 'GBA : émulateur intégré', desc: st.gbaBuiltin !== false ? 'Les jeux GBA s’ouvrent dans Game Launcher (mGBA)' : 'Les jeux GBA s’ouvrent dans VisualBoyAdvance-M', toggle: st.gbaBuiltin !== false, keep: true,
+        act: async () => { S.settings = await api.setSettings({ gbaBuiltin: st.gbaBuiltin === false }); } },
       { section: 'Langue' },
       { label: 'Dolphin en français', desc: 'Menus et jeux Wii / GameCube', toggle: st.dolphinFr === true, act: () => toggleEmuLang('dolphin'), keep: true },
       { label: 'PCSX2 en français', desc: 'Menus de l’émulateur', toggle: st.ps2Fr === true, act: () => toggleEmuLang('ps2'), keep: true },

@@ -1166,6 +1166,8 @@ const EMUS = {
   },
 };
 const EMU_OF = { gba: 'gba', gamecube: 'dolphin', wii: 'dolphin', ps2: 'ps2' };
+let gbaPlayer = null; // émulateur GBA intégré (gba.js), sauf si VisualBoyAdvance-M est choisi dans les Paramètres
+const gbaBuiltin = () => library.settings?.gbaBuiltin !== false;
 const retroExe = (emu) => library.settings?.emus?.[emu] || (isMac ? mac.application({ gba: 'VisualBoyAdvance-M', dolphin: 'Dolphin', ps2: 'PCSX2' }[emu]) : EMUS[emu].exe);
 
 // Émulateur « portable » (sa config est dans son dossier) mais sans le fichier qui l'indique :
@@ -1257,7 +1259,7 @@ function retroSearchName(name) {
 function scanRetro() {
   const found = [];
   for (const [emu, def] of Object.entries(EMUS)) {
-    if (!fs.existsSync(retroExe(emu))) continue;
+    if (!fs.existsSync(retroExe(emu)) && !(emu === 'gba' && gbaBuiltin())) continue; // GBA : l'émulateur intégré suffit
     const seen = new Set();
     for (const dir of retroDirs(emu)) {
       for (const romPath of romFiles(dir, def.ext, dir === path.dirname(retroExe(emu)) ? 0 : 1)) {
@@ -1618,6 +1620,9 @@ async function launchGame(id) {
     if (!fs.existsSync(g.romPath)) throw new Error('Fichier du jeu introuvable : ' + g.romPath);
     const fsArg = library.settings?.switch2Fullscreen !== false ? ['-f'] : [];
     trackProcess(g, emuPath(), [...fsArg, ...userArgs, '-g', g.romPath]);
+  } else if (EMU_OF[g.source] === 'gba' && gbaBuiltin() && gbaPlayer) {
+    if (!fs.existsSync(g.romPath)) throw new Error('Fichier du jeu introuvable : ' + g.romPath);
+    gbaPlayer.open(g, { fullscreen: library.settings?.retroFullscreen !== false });
   } else if (EMU_OF[g.source]) {
     const emu = EMU_OF[g.source];
     if (!fs.existsSync(retroExe(emu))) throw new Error('Émulateur introuvable : ' + retroExe(emu));
@@ -2162,7 +2167,11 @@ ipcMain.handle('xboxlan:forget', (_e, liveId) => {
 });
 // Fond de l'accueil
 const { protocol } = require('electron');
-protocol.registerSchemesAsPrivileged([{ scheme: 'wall', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'wall', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+  // lecteur GBA intégré (gba.js) : page isolée (threads de mGBA), ses workers et son WebAssembly
+  { scheme: 'gbaplay', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+]);
 const wallpaper = require('./wallpaper')({ settings: () => library.settings || {}, steamLibs });
 function useWallpaper(w) {
   library.settings = { ...library.settings, wallpaper: w };
@@ -2582,6 +2591,8 @@ app.whenReady().then(() => {
   library = loadLibrary();
   i18n.set(library.settings.lang || app.getLocale().slice(0, 2));
   protocol.handle('wall', wallpaper.handle);
+  gbaPlayer = require('./gba')({ app, ipcMain, BrowserWindow, protocol, getLibrary: () => library, saveLibrary, send, running,
+    onEnded: () => { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.focus(); } } });
   if (wifiSetup) return createWindow(); // ni recherche de jeux, ni mise à jour : seulement le Wi-Fi
   // les jeux Switch 2 sont ajoutés automatiquement à chaque démarrage
   try {

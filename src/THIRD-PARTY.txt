@@ -47,3 +47,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+== mGBA (WebAssembly) — https://github.com/thenick775/mgba (fork de https://github.com/mgba-emu/mgba) ==
+
+L'émulateur GBA intégré (renderer/gba/mgba : mgba.js, mgba.wasm, mgba.data, mgba.wrapper.js) est le paquet npm
+@thenick775/mgba-wasm 2.7.1, non modifié. mGBA est distribué sous la Mozilla Public License 2.0
+(https://mozilla.org/MPL/2.0/) ; son code source est disponible aux adresses ci-dessus.
+Copyright (c) 2013-2026 Jeffrey Pfau et les contributeurs de mGBA.

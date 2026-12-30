@@ -946,7 +946,29 @@
 "Configuration de l’émulateur introuvable : lancez-le une fois":["Emulator configuration not found: launch it once","Configuración del emulador no encontrada: inícialo una vez"],
 "Réglage inconnu":["Unknown setting","Ajuste desconocido"],
 "Choisir le fichier prod.keys":["Choose the prod.keys file","Elegir el archivo prod.keys"],
-"Par défaut":["Default","Predeterminado"]};
+"Par défaut":["Default","Predeterminado"],
+"Oui":["Yes","Sí"],
+"Non":["No","No"],
+"Recommencer":["Restart","Reiniciar"],
+"Vide":["Empty","Vacío"],
+"Démarrage du jeu…":["Starting the game…","Iniciando el juego…"],
+"Le jeu n’a pas pu démarrer":["The game could not start","No se pudo iniciar el juego"],
+"ROM refusée par l’émulateur":["ROM rejected by the emulator","ROM rechazada por el emulador"],
+"Menu du jeu":["Game menu","Menú del juego"],
+"Impossible de sauvegarder l’état":["Could not save the state","No se pudo guardar el estado"],
+"Emplacement vide":["Empty slot","Ranura vacía"],
+"Impossible de charger l’état":["Could not load the state","No se pudo cargar el estado"],
+"Emplacement":["Slot","Ranura"],
+"Un état est enregistré ici":["A state is saved here","Hay un estado guardado aquí"],
+"Sauvegarder l’état":["Save state","Guardar estado"],
+"Charger l’état":["Load state","Cargar estado"],
+"Avance rapide":["Fast forward","Avance rápido"],
+"Aussi en maintenant Y":["Also by holding Y","También manteniendo Y"],
+"Quitter le jeu":["Quit the game","Salir del juego"],
+"La partie sauvegardée dans le jeu est gardée":["The in-game save is kept","La partida guardada en el juego se conserva"],
+"GBA : émulateur intégré":["GBA: built-in emulator","GBA: emulador integrado"],
+"Les jeux GBA s’ouvrent dans Game Launcher (mGBA)":["GBA games open in Game Launcher (mGBA)","Los juegos de GBA se abren en Game Launcher (mGBA)"],
+"Les jeux GBA s’ouvrent dans VisualBoyAdvance-M":["GBA games open in VisualBoyAdvance-M","Los juegos de GBA se abren en VisualBoyAdvance-M"]};
   const PATTERNS = [["Dernière session : {0}","Last session: {0}","Última sesión: {0}"],
 ["Ajouté le {0}","Added on {0}","Añadido el {0}"],
 ["Aucun jeu ne correspond à « {0} ».","No game matches “{0}”.","Ningún juego coincide con «{0}»."],
@@ -1072,7 +1094,9 @@
 ["décompression impossible{0}","extraction failed{0}","no se pudo descomprimir{0}"],
 ["Pas assez de place sur ce disque : il faut environ {0} Go (archive + jeu), {1} Go libres","Not enough space on this drive: about {0} GB needed (archive + game), {1} GB free","No hay suficiente espacio en este disco: se necesitan unos {0} GB (archivo + juego), {1} GB libres"],
 ["Switch 2 ({0})","Switch 2 ({0})","Switch 2 ({0})"],
-["Réglages avancés de {0}…","Advanced {0} settings…","Ajustes avanzados de {0}…"]];
+["Réglages avancés de {0}…","Advanced {0} settings…","Ajustes avanzados de {0}…"],
+["État sauvegardé (emplacement {0#})","State saved (slot {0})","Estado guardado (ranura {0})"],
+["État chargé (emplacement {0#})","State loaded (slot {0})","Estado cargado (ranura {0})"]];
   const SUPPORTED = ['fr', 'en', 'es'];
   const norm = (s) => s.replace(/[\u2019]/g, "'").replace(/\u00a0|\u202f/g, ' ').replace(/\s+/g, ' ').trim();
   function detect() {

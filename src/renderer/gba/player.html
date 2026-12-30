@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:">
+<title>GBA</title>
+<link rel="stylesheet" href="player.css">
+<script src="../i18n.js"></script>
+</head>
+<body>
+<main id="stage"><canvas id="screen" width="240" height="160"></canvas></main>
+<div id="loading" class="loading"><div class="spin"></div><p id="loading-text">Démarrage du jeu…</p></div>
+<div id="toast" class="toast hidden"></div>
+<div id="menu" class="menu hidden" aria-label="Menu du jeu">
+  <div class="panel">
+    <div class="head"><span class="badge">GBA</span><h1 id="menu-title"></h1></div>
+    <ul id="menu-list"></ul>
+  </div>
+</div>
+<footer id="hints" class="hints hidden"></footer>
+<script type="module" src="player.js"></script>
+</body>
+</html>
