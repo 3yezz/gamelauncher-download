@@ -878,57 +878,20 @@ body.wifi-setup #menu.setpage h3 { display: none; }
 .shop { position: fixed; inset: 0; z-index: 43; overflow-y: auto; overflow-x: hidden; padding: calc(var(--u) * 40) calc(var(--u) * 70) calc(var(--u) * 140); background: radial-gradient(ellipse at 20% -10%, #2a1d2f, transparent 60%), #0e1116; animation: sl-in .18s ease; }
 .shop.hidden { display: none; }
 body.shop-on .hints { z-index: 46; }
-.sh-head { display: flex; align-items: baseline; gap: 18px; margin-bottom: calc(var(--u) * 26); }
-.sh-head b { font-size: max(24px, calc(var(--u) * 40)); font-weight: 700; }
-.sh-head span { color: #9aa1ab; font-size: max(13px, calc(var(--u) * 18)); }
 .sh-warn { color: #ff9aa8; margin: 0 0 14px; }
 .shop button { color: #fff; font: inherit; cursor: pointer; }
-.sh-top { display: grid; grid-template-columns: 1.6fr 1fr; gap: calc(var(--u) * 20); height: calc(var(--u) * 470); }
-.sh-hero, .sh-tile { position: relative; border: 0; border-radius: calc(var(--u) * 16); background: #1a1f27 var(--img) center / cover no-repeat; overflow: hidden; text-align: left; transition: box-shadow .15s, transform .15s; }
-.sh-hero::before, .sh-tile::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #000c, #0000 65%), linear-gradient(0deg, #000a, #0000 50%); }
-.sh-hero-txt { position: absolute; left: 6%; bottom: 14%; display: flex; flex-direction: column; gap: calc(var(--u) * 10); max-width: 60%; }
-.sh-hero-txt b { font-size: max(24px, calc(var(--u) * 50)); line-height: 1.1; text-shadow: 0 2px 12px #000a; }
-.sh-hero-txt small { color: #d6d9de; font-size: max(13px, calc(var(--u) * 19)); }
-.sh-get { align-self: flex-start; margin-top: calc(var(--u) * 10); padding: calc(var(--u) * 10) calc(var(--u) * 40); border-radius: calc(var(--u) * 8); background: #d39a2f; font-style: normal; font-weight: 700; font-size: max(14px, calc(var(--u) * 20)); }
 .sh-dots { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 14); display: flex; justify-content: center; gap: 6px; }
 .sh-dots i { width: 7px; height: 7px; border-radius: 50%; background: #fff6; }
 .sh-dots i.on { background: #fff; }
-.sh-side { display: grid; grid-auto-rows: 1fr; gap: calc(var(--u) * 20); }
-.sh-tile b { position: absolute; left: 7%; bottom: 12%; right: 7%; font-size: max(16px, calc(var(--u) * 26)); text-shadow: 0 2px 10px #000; }
-.sh-cats { display: flex; gap: calc(var(--u) * 12); margin: calc(var(--u) * 30) 0 calc(var(--u) * 10); overflow-x: auto; scrollbar-width: none; padding: 8px 4px; }
-.sh-cat { flex: none; border: 1px solid #ffffff1c; border-radius: calc(var(--u) * 10); background: #1d232c; padding: calc(var(--u) * 11) calc(var(--u) * 24); font-size: max(14px, calc(var(--u) * 19)); }
-.sh-cat.on { background: #2d3542; border-color: #ffffff40; }
-.sh-title { font-size: max(18px, calc(var(--u) * 28)); margin: calc(var(--u) * 24) 0 calc(var(--u) * 16); }
-.sh-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: calc(var(--u) * 20); }
-.sh-card { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0 0 calc(var(--u) * 14); border-radius: calc(var(--u) * 12); background: #181d25; overflow: hidden; text-align: left; transition: box-shadow .15s, transform .15s; }
-.sh-cover { display: block; aspect-ratio: 2 / 3; background: #232a35 var(--img) center / cover no-repeat; }
-.sh-card b { padding: 4px calc(var(--u) * 14) 0; font-size: max(13px, calc(var(--u) * 18)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sh-card small { padding: 0 calc(var(--u) * 14); color: #9aa1ab; font-size: max(12px, calc(var(--u) * 15)); }
-.sh-card small.st-installed { color: #5fd38d; }
-.sh-card small.st-download, .sh-card small.st-extract, .sh-card small.st-update { color: #f2c063; }
-.sh-card small.st-error { color: #ff8b9a; }
 .shop .foc { box-shadow: var(--ring); transform: scale(1.02); z-index: 1; }
-.sh-hero.foc { transform: none; }
 .sh-empty { display: grid; justify-items: center; gap: 14px; margin-top: 12vh; text-align: center; max-width: 640px; margin-inline: auto; }
 .sh-empty i svg { width: 64px; height: 64px; opacity: .7; }
 .sh-empty p { color: #aab0b8; }
-.sh-detail { position: fixed; inset: 0; background: #0e1116 var(--img) center / cover no-repeat; }
-.sh-dshade { position: absolute; inset: 0; background: linear-gradient(90deg, #0e1116f5 30%, #0e1116aa 65%, #0e111666), linear-gradient(0deg, #0e1116, #0e111600 40%); }
-.sh-dbody { position: relative; display: flex; gap: calc(var(--u) * 50); padding: calc(var(--u) * 110) calc(var(--u) * 100); max-width: 1500px; }
-.sh-dcover { flex: none; width: calc(var(--u) * 300); aspect-ratio: 2 / 3; border-radius: calc(var(--u) * 14); background: #232a35 var(--img) center / cover no-repeat; box-shadow: 0 20px 50px #000a; }
-.sh-dtxt h2 { font-size: max(28px, calc(var(--u) * 56)); margin: 0 0 8px; }
-.sh-meta { color: #c5cad1; font-size: max(14px, calc(var(--u) * 19)); }
-.sh-btns { display: flex; gap: 12px; margin: calc(var(--u) * 26) 0 calc(var(--u) * 18); }
-.sh-btns .btn { padding: calc(var(--u) * 14) calc(var(--u) * 38); font-size: max(15px, calc(var(--u) * 20)); background: #2a313c; }
-.sh-btns .btn.primary { background: var(--tint); }
-.sh-btns .btn.danger { background: #6b2430; }
-.sh-btns .btn.foc { transform: none; }
 .sh-prog { height: 8px; border-radius: 4px; background: #ffffff1f; overflow: hidden; max-width: 620px; }
 .sh-prog i { display: block; height: 100%; background: var(--tint); transition: width .4s; }
 .sh-prog.busy i { width: 30%; animation: sh-busy 1.2s ease-in-out infinite; }
 @keyframes sh-busy { from { margin-left: -30%; } to { margin-left: 100%; } }
 .sh-progtxt, .sh-dir { color: #aab0b8; margin: 8px 0 0; font-size: max(13px, calc(var(--u) * 16)); }
-.sh-desc { margin-top: calc(var(--u) * 26); max-width: 820px; line-height: 1.55; color: #dfe2e6; white-space: pre-line; font-size: max(14px, calc(var(--u) * 18)); }
 .sh-where { position: fixed; inset: 0; display: grid; place-items: center; background: #000a; }
 .sh-wbox { width: min(640px, 90vw); padding: 26px; border-radius: 16px; background: #181c22; box-shadow: 0 30px 80px #000c; }
 .sh-wbox h2 { margin: 0 0 4px; font-size: 22px; }
