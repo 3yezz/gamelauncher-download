@@ -11,7 +11,6 @@ function fmtSize(n) {
 }
 const shopGame = (id) => S.shop?.games.find((g) => g.id === id);
 const shopCats = () => ['all', ...new Set(S.shop.games.map((g) => g.category))];
-const shopList = () => S.shop.games.filter((g) => S.shop.cat === 'all' || g.category === S.shop.cat);
 const shopFeatured = () => { const f = S.shop.games.filter((g) => g.featured); return f.length ? f : S.shop.games.slice(0, 3); };
 const libGameOf = (id) => S.games.find((g) => g.shopId === id);
 
@@ -28,7 +27,7 @@ function stateLabel(st, g) {
 
 async function openShop() {
   if (S.busy) return;
-  S.shop = { games: [], cat: 'all', r: 0, c: 0, hero: 0, loading: true, error: null };
+  S.shop = { games: [], view: 'home', k: null, hero: 0, loading: true, error: null };
   S.overlay = 'shop';
   document.body.classList.add('shop-on');
   $('#shop').classList.remove('hidden');
@@ -51,7 +50,8 @@ async function loadShop(force) {
 }
 function closeShop() {
   if (S.shop?.where) { S.shop.where = null; sfx.back(); renderShop(); return updateUI(); }
-  if (S.shop?.detail) { S.shop.detail = null; sfx.back(); renderShop(); return updateUI(); }
+  if (S.shop?.detail) { S.shop.detail = null; sfx.back(); renderShop('keep'); return updateUI(); }
+  if (S.shop?.view && S.shop.view !== 'home') { S.shop.k = 'r:' + (['all', 'installed', 'downloads', 'search'].includes(S.shop.view) ? S.shop.view : 'cat:' + S.shop.view); S.shop.view = 'home'; sfx.back(); renderShop(); return updateUI(); }
   S.shop = null;
   S.overlay = null;
   clearInterval(shopTimer);
@@ -71,17 +71,101 @@ api.onShopProgress?.(({ id, state }) => {
   if (S.overlay === 'shop') renderHints();
 });
 
-// ---------- rendu ----------
+// ---------- rendu : accueil façon console (rail d'icônes, grandes tuiles, collections, rangées par plateforme) ----------
+// Navigation spatiale : chaque élément visé porte data-k ; S.shop.k = élément visé, S.shop.view = page affichée.
 let shopTimer = null;
-function shopRows() {
-  // lignes de la page, pour la navigation : héros, catégories, puis la grille
-  const rows = [];
+const PLAT_ICON = { PC: 'pc', PS2: 'playstation', GBA: 'gba', GameCube: 'gamecube', Wii: 'wii', 'Switch 2': 'switch' };
+const platIcon = (c) => PLAT_ICON[c] || 'gamepad';
+const shopBusy = () => S.shop.games.filter((g) => ['download', 'extract'].includes(g.state.phase));
+const shopInstalled = () => S.shop.games.filter((g) => ['installed', 'update'].includes(g.state.phase));
+const catLabel = (c) => (c === 'all' ? 'Tous les jeux' : c === 'installed' ? 'Installés' : c === 'downloads' ? 'Téléchargements' : c === 'search' ? 'Rechercher' : c);
+function shopView(v) {
+  const sh = S.shop;
+  if (v === 'search') return shopSearch();
+  sh.view = v;
+  sh.k = null;
+  sh.top = 0;
+  sfx.select();
+  renderShop();
+  updateUI();
+}
+async function shopSearch() {
+  const q = await askKeyboard(I18N.t('Rechercher un jeu'), { value: S.shop.q || '', okLabel: I18N.t('Rechercher') });
+  S.overlay = 'shop';
+  if (q == null) return updateUI();
+  S.shop.q = q.trim();
+  S.shop.view = 'search';
+  S.shop.k = null;
+  renderShop();
+  updateUI();
+}
+function viewList(v) {
+  const sh = S.shop, all = sh.games;
+  if (v === 'all') return all;
+  if (v === 'installed') return shopInstalled();
+  if (v === 'downloads') return shopBusy();
+  if (v === 'search') { const q = (sh.q || '').toLowerCase(); return all.filter((g) => !q || g.name.toLowerCase().includes(q) || g.category.toLowerCase().includes(q) || g.developer.toLowerCase().includes(q)); }
+  return all.filter((g) => g.category === v);
+}
+
+const cover = (g, cls = 'bt-cover') => `<span class="${cls}" style="--img:url('${esc(g.cover)}')">${g.cover ? '' : `<span class="sh-noimg"><b>${esc(g.name)}</b><small>${esc(g.category)}</small></span>`}</span>`;
+const card = (g, row) => `<button class="bt-card" data-k="g:${esc(g.id)}:${row}" data-id="${esc(g.id)}">${cover(g)}<b>${esc(g.name)}</b><small class="st-${g.state.phase}" data-state="${esc(g.id)}">${esc(stateLabel(g.state, g))}</small></button>`;
+const collage = (list) => `<span class="bt-collage n${Math.min(4, list.length)}">${list.slice(0, 4).map((g) => cover(g, 'bt-cc')).join('')}</span>`;
+
+function renderRail() {
+  const sh = S.shop, v = sh.view;
+  const item = (k, icon, label, on) => `<button class="bt-ri${on ? ' on' : ''}" data-k="r:${esc(k)}" title="${esc(label)}">${ico(icon)}</button>`;
+  return `<nav class="bt-rail"><span class="bt-logo">${ico('download')}</span>
+    ${item('search', 'search', 'Rechercher', v === 'search')}
+    ${item('home', 'home', 'Accueil', v === 'home')}
+    ${item('all', 'grid', 'Tous les jeux', v === 'all')}
+    ${shopCats().filter((c) => c !== 'all').map((c) => item('cat:' + c, platIcon(c), c, v === c)).join('')}
+    <i class="bt-sep"></i>
+    ${item('installed', 'books', 'Installés', v === 'installed')}
+    ${item('downloads', 'download', 'Téléchargements', v === 'downloads')}
+    <span class="bt-grow"></span>
+    ${item('link', 'link', 'Catalogue', false)}</nav>`;
+}
+function heroHtml(h) {
+  return `<span class="bt-htxt"><b>${esc(h.name)}</b><small>${esc([h.category, h.developer].filter(Boolean).join(' · '))}</small></span>
+    <span class="sh-dots">${shopFeatured().map((_, i) => `<i class="${i === S.shop.hero ? 'on' : ''}"></i>`).join('')}</span>`;
+}
+function renderHome() {
+  const sh = S.shop, games = sh.games;
   const feat = shopFeatured();
-  if (feat.length) rows.push(feat.slice(0, 3).map((g, i) => ({ kind: i ? 'tile' : 'hero', id: i ? g.id : null })));
-  if (shopCats().length > 2) rows.push(shopCats().map((c) => ({ kind: 'cat', cat: c })));
-  const list = shopList();
-  for (let i = 0; i < list.length; i += SHOP_COLS) rows.push(list.slice(i, i + SHOP_COLS).map((g) => ({ kind: 'game', id: g.id })));
-  return rows;
+  sh.hero = ((sh.hero % feat.length) + feat.length) % feat.length;
+  const h = feat[sh.hero];
+  const side = games.filter((g) => g !== h).slice(0, 2);
+  const cats = shopCats().filter((c) => c !== 'all');
+  const newest = [...games].sort((a, b) => b.addedAt - a.addedAt)[games.length > 3 ? 3 : 0] || h;
+  const bigCat = [...cats].sort((a, b) => viewList(b).length - viewList(a).length)[0];
+  const n = (k) => `${viewList(k).length}`;
+  let html = `<section class="bt-top">
+      <button class="bt-hero" data-k="hero" style="--img:url('${esc(h.banner || h.cover)}')">${heroHtml(h)}</button>
+      <div class="bt-side">${side.map((g) => `<button class="bt-tile" data-k="g:${esc(g.id)}:side" data-id="${esc(g.id)}" style="--img:url('${esc(g.banner || g.cover)}')"><span class="bt-ttxt"><b>${esc(g.name)}</b><small>${esc(g.category)}</small></span></button>`).join('')}</div>
+    </section>
+    <section class="bt-row2">
+      <button class="bt-search" data-k="search">${ico('search')}<b>${esc(I18N.t('Rechercher'))}</b></button>
+      <div class="bt-stack">
+        <button class="bt-small" data-k="installed">${ico('books')}<b>${esc(I18N.t('Installés'))}</b><small>${shopInstalled().length}</small></button>
+        <button class="bt-small" data-k="downloads">${ico('download')}<b>${esc(I18N.t('Téléchargements'))}</b><small>${shopBusy().length || ''}</small></button>
+      </div>
+      <button class="bt-tile wide" data-k="g:${esc(newest.id)}:new" data-id="${esc(newest.id)}" style="--img:url('${esc(newest.banner || newest.cover)}')"><span class="bt-ttxt"><b>${esc(newest.name)}</b><small>${esc(I18N.t('Nouveauté'))}</small></span></button>
+      ${bigCat ? `<button class="bt-tile wide coll" data-k="cat:${esc(bigCat)}:tile">${collage(viewList(bigCat).slice(0, 3))}<span class="bt-ttxt"><b>${esc(I18N.t(`Jeux ${bigCat}`))}</b><small>${esc(I18N.t(`${n(bigCat)} jeux`))}</small></span></button>` : ''}
+    </section>`;
+  if (cats.length > 1 || games.length > 4) {
+    html += `<h3 class="bt-h">${esc(I18N.t('Collections'))}</h3><div class="bt-scroll">
+      ${[...cats, 'all'].map((c) => `<button class="bt-group" data-k="cat:${esc(c)}:grp">${collage(viewList(c))}<b>${esc(I18N.t(catLabel(c)))}</b><small>${esc(I18N.t(`${n(c)} jeux`))}</small></button>`).join('')}</div>`;
+  }
+  for (const c of cats) html += `<h3 class="bt-h">${esc(I18N.t(`Jeux ${c}`))}</h3><div class="bt-scroll">${viewList(c).map((g) => card(g, 'row-' + c)).join('')}</div>`;
+  return html;
+}
+function renderGridView() {
+  const sh = S.shop, list = viewList(sh.view);
+  const title = sh.view === 'search' ? (sh.q ? I18N.t(`Rechercher « ${sh.q} »`) : I18N.t('Rechercher')) : I18N.t(sh.view === 'all' || sh.view === 'installed' || sh.view === 'downloads' ? catLabel(sh.view) : `Jeux ${sh.view}`);
+  const empty = { installed: 'Aucun jeu de la boutique n’est installé.', downloads: 'Aucun téléchargement en cours.', search: 'Aucun jeu ne correspond à cette recherche.' }[sh.view] || 'Aucun jeu.';
+  return `<h2 class="bt-title">${esc(title)}${sh.view === 'search' ? ` <button class="bt-chip" data-k="search">${ico('search')} ${esc(I18N.t('Modifier'))}</button>` : ''}</h2>
+    ${list.length ? `<div class="bt-grid">${list.map((g) => card(g, 'grid')).join('')}</div>` : `<p class="bt-none">${esc(I18N.t(empty))}</p>`}`;
 }
 function renderShop(soft) {
   const sh = S.shop;
@@ -89,65 +173,82 @@ function renderShop(soft) {
   const el = $('#shop');
   if (sh.where) return renderWhere();
   if (sh.detail) return renderDetail();
-  if (soft && el.querySelector('.sh-page')) { // progression : seulement les étiquettes
+  sh.view = sh.view || 'home';
+  if (soft && el.querySelector('.bt-main')) { // progression : seulement les étiquettes
     for (const b of el.querySelectorAll('[data-state]')) { const g = shopGame(b.dataset.state); if (g) b.textContent = stateLabel(g.state, g); }
     return;
   }
-  const head = `<header class="sh-head"><b>${esc(sh.name || 'Boutique')}</b><span>${sh.loading ? 'Chargement du catalogue…' : sh.offline ? 'Hors ligne : dernier catalogue connu' : ''}</span></header>`;
+  const status = sh.loading ? 'Chargement du catalogue…' : sh.offline ? 'Hors ligne : dernier catalogue connu' : '';
+  let body;
   if (!sh.url && !sh.loading) {
-    el.innerHTML = `${head}<div class="sh-empty"><i>${ico('download')}</i><h2>Aucun catalogue</h2>
-      <p>Ajoute le lien de partage Google Drive de ton fichier catalogue (catalog.json). Le fichier doit être partagé à « Tous les utilisateurs disposant du lien ».</p>
-      <button class="btn primary foc" data-sh="url">${glyph('A')} Ajouter le lien du catalogue</button></div>`;
-    return;
-  }
-  if (!sh.games.length) {
-    el.innerHTML = `${head}<div class="sh-empty"><i>${ico('download')}</i><h2>${sh.loading ? 'Chargement…' : 'Catalogue vide'}</h2><p>${esc(I18N.t(sh.error || ''))}</p>
-      ${sh.loading ? '' : `<button class="btn primary foc" data-sh="url">${glyph('A')} Changer le lien du catalogue</button>`}</div>`;
-    return;
-  }
-  const rows = shopRows();
-  sh.r = clamp(sh.r, 0, rows.length - 1);
-  sh.c = clamp(sh.c, 0, rows[sh.r].length - 1);
-  const foc = (r, c) => (sh.r === r && sh.c === c ? ' foc' : '');
-  let html = head + '<div class="sh-page">';
-  if (sh.error) html += `<p class="sh-warn">${esc(sh.error)}</p>`;
-  let r = 0;
-  const feat = shopFeatured();
-  if (feat.length) {
-    sh.hero = (sh.hero + feat.length) % feat.length;
-    const h = feat[sh.hero];
-    const side = feat.filter((g) => g !== h).slice(0, 2);
-    html += `<section class="sh-top"><button class="sh-hero${foc(r, 0)}" data-sh="hero" style="--img:url('${esc(h.banner)}')">
-        <span class="sh-hero-txt"><b>${esc(h.name)}</b><small>${esc(h.category)}${h.developer ? ' · ' + esc(h.developer) : ''}</small>
-        <em class="sh-get">${h.state.phase === 'installed' ? 'Jouer' : 'Obtenir'}</em></span>
-        <span class="sh-dots">${feat.map((_, i) => `<i class="${i === sh.hero ? 'on' : ''}"></i>`).join('')}</span></button>
-      <div class="sh-side">${side.map((g, i) => `<button class="sh-tile${foc(r, i + 1)}" data-sh="game" data-id="${g.id}" style="--img:url('${esc(g.banner)}')"><b>${esc(g.name)}</b></button>`).join('')}</div></section>`;
-    rows[r] = [{ kind: 'hero' }, ...side.map((g) => ({ kind: 'game', id: g.id }))];
-    r++;
-  }
-  if (shopCats().length > 2) {
-    html += `<nav class="sh-cats">${shopCats().map((c, i) => `<button class="sh-cat${c === sh.cat ? ' on' : ''}${foc(r, i)}" data-sh="cat" data-cat="${esc(c)}">${esc(c === 'all' ? 'Tous les jeux' : c)}</button>`).join('')}</nav>`;
-    r++;
-  }
-  html += `<h3 class="sh-title">${esc(sh.cat === 'all' ? 'Tous les jeux' : sh.cat)}</h3><div class="sh-grid">`;
-  shopList().forEach((g, i) => {
-    const rr = r + Math.floor(i / SHOP_COLS), cc = i % SHOP_COLS;
-    const st = g.state.phase;
-    html += `<button class="sh-card${foc(rr, cc)}" data-sh="game" data-id="${g.id}"><span class="sh-cover" style="--img:url('${esc(g.cover)}')">${g.cover ? '' : `<span class="sh-noimg"><b>${esc(g.name)}</b><small>${esc(g.category)}</small></span>`}</span>
-      <b>${esc(g.name)}</b><small class="st-${st}" data-state="${g.id}">${esc(stateLabel(g.state, g))}</small></button>`;
-  });
-  html += '</div></div>';
-  sh.rowsCache = rows;
-  el.innerHTML = html;
-  el.querySelector('.foc')?.scrollIntoView({ block: 'nearest' });
+    body = `<div class="sh-empty"><i>${ico('download')}</i><h2>Aucun catalogue</h2>
+      <p>Ajoute le lien de partage Google Drive du dossier de tes jeux (ou de ton fichier catalog.json), partagé à « Tous les utilisateurs disposant du lien ».</p>
+      <button class="btn primary" data-k="url">${glyph('A')} Ajouter le lien du catalogue</button></div>`;
+  } else if (!sh.games.length) {
+    body = `<div class="sh-empty"><i>${ico('download')}</i><h2>${sh.loading ? 'Chargement…' : 'Catalogue vide'}</h2><p>${esc(I18N.t(sh.error || ''))}</p>
+      ${sh.loading ? '' : `<button class="btn primary" data-k="url">${glyph('A')} Changer le lien du catalogue</button>`}</div>`;
+  } else body = sh.view === 'home' ? renderHome() : renderGridView();
+  const keep = el.querySelector('.bt-main')?.scrollTop || 0;
+  el.innerHTML = `<div class="bt">${sh.games.length ? renderRail() : ''}<main class="bt-main"><header class="bt-head"><b>${esc(sh.name || I18N.t('Boutique'))}</b><span>${esc(I18N.t(status))}</span></header>${body}</main></div>`;
+  if (soft === 'keep') el.querySelector('.bt-main').scrollTop = keep;
+  // élément visé : celui d'avant s'il existe encore, sinon le premier de la page
+  const els = [...el.querySelectorAll('[data-k]')];
+  if (!els.some((e) => e.dataset.k === sh.k)) sh.k = (els.find((e) => !e.dataset.k.startsWith('r:')) || els[0])?.dataset.k || null;
+  shopFocus(false);
   clearInterval(shopTimer);
-  shopTimer = setInterval(() => { // le héros tourne tout seul quand il n'est pas visé
-    if (!S.shop || S.shop.detail || S.shop.where || S.shop.r === 0) return;
-    S.shop.hero++;
-    renderShop();
+  shopTimer = setInterval(() => { // la grande tuile tourne toute seule quand elle n'est pas visée
+    const s = S.shop;
+    if (!s || s.detail || s.where || s.view !== 'home' || s.k === 'hero' || S.overlay !== 'shop') return;
+    s.hero++;
+    const hb = $('#shop .bt-hero');
+    if (!hb) return;
+    const feat = shopFeatured(), g = feat[((s.hero % feat.length) + feat.length) % feat.length];
+    hb.style.setProperty('--img', `url('${g.banner || g.cover}')`);
+    hb.innerHTML = heroHtml(g);
   }, 7000);
 }
-
+function shopFocus(scroll = true) {
+  const el = $('#shop');
+  el.querySelectorAll('.foc').forEach((e) => e.classList.remove('foc'));
+  const f = S.shop.k && [...el.querySelectorAll('[data-k]')].find((e) => e.dataset.k === S.shop.k);
+  if (!f) return;
+  f.classList.add('foc');
+  if (f.closest('.bt-rail')) return;
+  f.scrollIntoView({ block: f.closest('.bt-top') ? 'end' : 'nearest', inline: 'nearest', behavior: scroll ? 'smooth' : 'auto' });
+}
+// déplacement : vers l'élément le plus proche dans la direction, dans la même zone (rail ou page) d'abord
+function shopMove(btn) {
+  const el = $('#shop');
+  const all = [...el.querySelectorAll('[data-k]')];
+  const cur = all.find((e) => e.dataset.k === S.shop.k);
+  if (!cur) { S.shop.k = all[0]?.dataset.k; return shopFocus(); }
+  const inRail = (e) => !!e.closest('.bt-rail');
+  const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const dx = btn === 'LEFT' ? -1 : btn === 'RIGHT' ? 1 : 0, dy = btn === 'UP' ? -1 : btn === 'DOWN' ? 1 : 0;
+  const pick = (list) => {
+    let best = null, bd = Infinity;
+    for (const e of list) {
+      if (e === cur) continue;
+      const q = e.getBoundingClientRect();
+      // l'autre élément doit être au-delà du bord de départ, dans la direction voulue
+      if (dx > 0 && q.left < r.right - 6) continue;
+      if (dx < 0 && q.right > r.left + 6) continue;
+      if (dy > 0 && q.top < r.bottom - 6) continue;
+      if (dy < 0 && q.bottom > r.top + 6) continue;
+      const ex = Math.max(q.left, Math.min(cx, q.right)), ey = Math.max(q.top, Math.min(cy, q.bottom)); // point le plus proche
+      const along = dx ? Math.abs(ex - cx) : Math.abs(ey - cy), across = dx ? Math.abs(ey - cy) : Math.abs(ex - cx);
+      const d = along + across * 3;
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  };
+  let next = pick(all.filter((e) => inRail(e) === inRail(cur)));
+  if (!next && dx) next = pick(all.filter((e) => inRail(e) !== inRail(cur)));
+  if (!next) return;
+  S.shop.k = next.dataset.k;
+  sfx.move();
+  shopFocus();
+}
 function detailButtons(g) {
   const st = g.state.phase;
   if (st === 'download' || st === 'extract') return [{ id: 'cancel', label: 'Annuler', danger: true }];
@@ -246,19 +347,26 @@ async function askShopUrl() {
 }
 
 // ---------- commandes ----------
-function shopActivate() {
+function shopOpenKey(k) {
   const sh = S.shop;
-  if (sh.where) return chooseWhere(sh.where.i);
-  if (sh.detail) { const b = detailButtons(shopGame(sh.detail.id))[sh.detail.b]; return b && shopAct(b.id); }
-  if (!sh.games.length) return askShopUrl();
-  const item = sh.rowsCache?.[sh.r]?.[sh.c];
-  if (!item) return;
-  if (item.kind === 'cat') { sh.cat = item.cat; sfx.select(); return renderShop(); }
-  const id = item.kind === 'hero' ? shopFeatured()[sh.hero]?.id : item.id;
+  if (!k) return;
+  if (k === 'url' || k === 'r:link') return askShopUrl();
+  if (k.startsWith('r:')) { const v = k.slice(2); return shopView(v.startsWith('cat:') ? v.slice(4) : v); }
+  if (k === 'search') return shopSearch();
+  if (k === 'installed' || k === 'downloads') return shopView(k);
+  if (k.startsWith('cat:')) return shopView(k.split(':')[1] === 'all' ? 'all' : k.slice(4).replace(/:(tile|grp)$/, ''));
+  const id = k === 'hero' ? shopFeatured()[sh.hero]?.id : k.startsWith('g:') ? k.slice(2).replace(/:[^:]*$/, '') : null;
+  if (!id) return;
   sh.detail = { id, b: 0 };
   sfx.select();
   renderShop();
   updateUI();
+}
+function shopActivate() {
+  const sh = S.shop;
+  if (sh.where) return chooseWhere(sh.where.i);
+  if (sh.detail) { const b = detailButtons(shopGame(sh.detail.id))[sh.detail.b]; return b && shopAct(b.id); }
+  return shopOpenKey(sh.k);
 }
 function navShop(btn) {
   const sh = S.shop;
@@ -271,20 +379,9 @@ function navShop(btn) {
     sh.detail.b = clamp(sh.detail.b + (btn === 'LEFT' ? -1 : btn === 'RIGHT' ? 1 : 0), 0, n - 1);
     sfx.move(); return renderShop();
   }
-  const rows = sh.rowsCache;
-  if (!rows?.length) return;
-  if (btn === 'UP' || btn === 'DOWN') {
-    const r = clamp(sh.r + (btn === 'UP' ? -1 : 1), 0, rows.length - 1);
-    if (r === sh.r) return;
-    sh.r = r;
-    sh.c = clamp(sh.c, 0, rows[r].length - 1);
-  } else {
-    // sur le héros : gauche / droite font défiler les jeux mis en avant
-    if (rows[sh.r][sh.c]?.kind === 'hero' && (btn === 'LEFT' || (btn === 'RIGHT' && rows[sh.r].length === 1))) { sh.hero += btn === 'LEFT' ? -1 : 1; }
-    else sh.c = clamp(sh.c + (btn === 'LEFT' ? -1 : 1), 0, rows[sh.r].length - 1);
-  }
-  sfx.move();
-  renderShop();
+  // grande tuile : gauche / droite font défiler les jeux mis en avant (à gauche, retour au rail quand on est au premier)
+  if (sh.k === 'hero' && btn === 'LEFT' && sh.hero > 0) { sh.hero--; sfx.move(); return renderShop('keep'); }
+  shopMove(btn);
 }
 function shopActions() {
   const sh = S.shop;
@@ -295,19 +392,18 @@ function shopActions() {
   }
   return [
     { btn: 'A', label: sh.games.length ? 'Ouvrir' : 'Ajouter le lien', act: shopActivate },
+    sh.games.length && { btn: 'X', label: 'Rechercher', act: shopSearch },
     { btn: 'Y', label: 'Actualiser', act: () => loadShop(true) },
     { btn: 'START', label: 'Catalogue', act: askShopUrl },
-    { btn: 'B', label: 'Fermer', act: closeShop },
-  ];
+    { btn: 'B', label: sh.view && sh.view !== 'home' ? 'Accueil' : 'Fermer', act: closeShop },
+  ].filter(Boolean);
 }
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('#shop [data-sh]');
-  if (!b || S.overlay !== 'shop') return;
-  const sh = S.shop, k = b.dataset.sh;
-  if (k === 'url') return askShopUrl();
-  if (k === 'where') return chooseWhere(+b.dataset.i);
-  if (k === 'act') return shopAct(b.dataset.act);
-  if (k === 'cat') { sh.cat = b.dataset.cat; return renderShop(); }
-  const id = k === 'hero' ? shopFeatured()[sh.hero]?.id : b.dataset.id;
-  if (id) { sh.detail = { id, b: 0 }; renderShop(); updateUI(); }
+  if (S.overlay !== 'shop' || !S.shop) return;
+  const w = e.target.closest('#shop [data-sh]');
+  if (w) { if (w.dataset.sh === 'where') return chooseWhere(+w.dataset.i); if (w.dataset.sh === 'act') return shopAct(w.dataset.act); }
+  const b = e.target.closest('#shop [data-k]');
+  if (!b) return;
+  S.shop.k = b.dataset.k;
+  shopOpenKey(b.dataset.k);
 });

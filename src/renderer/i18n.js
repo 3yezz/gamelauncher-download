@@ -1075,7 +1075,15 @@
 "BIOS introuvable":["BIOS not found","BIOS no encontrada"],
 "Dossier du BIOS de votre PS2":["Your PS2's BIOS folder","Carpeta de la BIOS de tu PS2"],
 "BIOS de votre PS2 (fichier .bin)":["Your PS2's BIOS (.bin file)","BIOS de tu PS2 (archivo .bin)"],
-"Émulateur PS2 non installé":["PS2 emulator not installed","Emulador de PS2 no instalado"]};
+"Émulateur PS2 non installé":["PS2 emulator not installed","Emulador de PS2 no instalado"],
+"Installés":["Installed","Instalados"],
+"Rechercher un jeu":["Search for a game","Buscar un juego"],
+"Nouveauté":["New","Novedad"],
+"Collections":["Collections","Colecciones"],
+"Aucun jeu de la boutique n’est installé.":["No store game is installed.","No hay ningún juego de la tienda instalado."],
+"Aucun téléchargement en cours.":["No downloads in progress.","No hay descargas en curso."],
+"Aucun jeu ne correspond à cette recherche.":["No game matches this search.","Ningún juego coincide con esta búsqueda."],
+"Aucun jeu.":["No games.","Ningún juego."]};
   const PATTERNS = [["Dernière session : {0}","Last session: {0}","Última sesión: {0}"],
 ["Ajouté le {0}","Added on {0}","Añadido el {0}"],
 ["Aucun jeu ne correspond à « {0} ».","No game matches “{0}”.","Ningún juego coincide con «{0}»."],
@@ -1209,7 +1217,8 @@
 ["Téléchargement : {0}","Download: {0}","Descarga: {0}"],
 ["Rechercher « {0} »","Search “{0}”","Buscar «{0}»"],
 ["PCSX2 {0}, logiciel libre ({1} Mo). Le BIOS et les sauvegardes d’un PCSX2 déjà présent sont repris","PCSX2 {0}, free software ({1} MB). The BIOS and saves of an existing PCSX2 are kept","PCSX2 {0}, software libre ({1} MB). Se conservan la BIOS y las partidas de un PCSX2 ya presente"],
-["{0} BIOS importés","{0} BIOS files imported","{0} BIOS importadas"]];
+["{0} BIOS importés","{0} BIOS files imported","{0} BIOS importadas"],
+["Jeux {0}","{0} games","Juegos de {0}"]];
   const SUPPORTED = ['fr', 'en', 'es'];
   const norm = (s) => s.replace(/[\u2019]/g, "'").replace(/\u00a0|\u202f/g, ' ').replace(/\s+/g, ' ').trim();
   function detect() {
