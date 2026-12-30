@@ -24,6 +24,9 @@ const SEARCH = {
   qwant: { name: 'Qwant', url: 'https://www.qwant.com/?q=' },
 };
 const ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+const PAGE_SCROLLBAR = `::-webkit-scrollbar{width:12px;height:12px;background:transparent}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(128,128,128,.55);border:3px solid transparent;border-radius:8px;background-clip:padding-box;min-height:40px}
+::-webkit-scrollbar-thumb:hover{background-color:rgba(128,128,128,.8)}::-webkit-scrollbar-button{display:none}`;
 const TOP = 86; // hauteur de l'interface (onglets + barre d'outils), complétée par la barre de favoris et la recherche
 
 let consoleMode = false;
@@ -133,6 +136,8 @@ function createTab(url = NEWTAB, { background = false, index } = {}) {
   });
   wc.on('did-start-loading', () => { t.loading = true; push(); });
   wc.on('did-stop-loading', () => { t.loading = false; push(); });
+  // barres de défilement au style de Game Launcher, sauf sur les sites qui ont les leurs (feuille « user » : le site l'emporte)
+  wc.on('dom-ready', () => { wc.insertCSS(PAGE_SCROLLBAR, { cssOrigin: 'user' }).catch(() => {}); });
   wc.on('page-title-updated', (e, title) => { t.title = title; if (t.id === active) bw?.setTitle(`${title} – Game Launcher`); addHistory(t.url, title); push(); });
   wc.on('page-favicon-updated', (e, icons) => { t.favicon = icons?.[0] || null; push(); });
   wc.on('did-navigate', (e, u) => {

@@ -942,3 +942,11 @@ body.shop-on .hints { z-index: 46; }
   background: linear-gradient(160deg, #2e3544, #161a22 70%); text-align: left; }
 .sh-noimg b { font-size: max(15px, calc(var(--u) * 26)); line-height: 1.15; }
 .sh-noimg small { color: #a9adb5; font-size: max(11px, calc(var(--u) * 16)); text-transform: uppercase; letter-spacing: .08em; }
+
+/* barres de défilement au style de Game Launcher (partout) */
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border: 2px solid transparent; border-radius: 6px; background-clip: padding-box; min-height: 40px; }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.4); }
+::-webkit-scrollbar-thumb:active { background-color: rgba(255, 255, 255, 0.55); }
+::-webkit-scrollbar-button { display: none; }

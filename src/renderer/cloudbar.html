@@ -5,6 +5,14 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
   <title>Barre de jeu</title>
   <style>
+/* barres de défilement au style de Game Launcher (partout) */
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border: 2px solid transparent; border-radius: 6px; background-clip: padding-box; min-height: 40px; }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.4); }
+::-webkit-scrollbar-thumb:active { background-color: rgba(255, 255, 255, 0.55); }
+::-webkit-scrollbar-button { display: none; }
+
     html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
     #bar {
       display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; white-space: nowrap;
