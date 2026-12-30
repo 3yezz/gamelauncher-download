@@ -33,7 +33,11 @@ const PAD = {
 const BIOS_EXT = /\.(bin|rom\d?|mec|nvm)$/i;
 // PCSX2 installé avec le système de la console (C:\\Console\\emulators) : copié pour chaque profil, sans téléchargement
 const SYSTEM_DIR = 'C:\\Console\\emulators\\PCSX2';
-const fromSystem = () => process.platform === 'win32' && fs.existsSync(path.join(SYSTEM_DIR, 'pcsx2-qt.exe'));
+// PCSX2 livré avec Game Launcher (installateur : resources\pcsx2, copié de vendor\pcsx2 à la compilation, sans BIOS)
+const BUNDLED_DIR = process.resourcesPath ? path.join(process.resourcesPath, 'pcsx2') : '';
+// copie de PCSX2 déjà sur l'ordinateur (console, puis celle de Game Launcher) : installée sans téléchargement
+const localSource = () => (process.platform !== 'win32' ? null : [SYSTEM_DIR, BUNDLED_DIR].find((d) => d && fs.existsSync(path.join(d, 'pcsx2-qt.exe'))) || null);
+const fromSystem = () => !!localSource();
 
 module.exports = function ps2({ app, send }) {
   const dir = () => path.join(app.getPath('userData'), 'emulators', 'pcsx2');
@@ -191,7 +195,7 @@ module.exports = function ps2({ app, send }) {
         job.extract = true;
         send('ps2:progress', job);
         await new Promise((resolve, reject) => {
-          const c = spawn('robocopy.exe', [SYSTEM_DIR, tmp, '/E', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP'], { windowsHide: true });
+          const c = spawn('robocopy.exe', [localSource(), tmp, '/E', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP'], { windowsHide: true });
           c.on('error', reject);
           c.on('close', (code) => (code < 8 ? resolve() : reject(new Error(`copie de PCSX2 impossible (${code})`))));
         });

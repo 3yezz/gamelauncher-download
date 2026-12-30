@@ -17,6 +17,9 @@
     ],
     "win": {
       "target": "nsis",
+      "extraResources": [
+        { "from": "vendor/pcsx2", "to": "pcsx2", "filter": ["**/*"] }
+      ],
       "icon": "build/icon.ico"
     },
     "publish": [
