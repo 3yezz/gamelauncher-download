@@ -1109,7 +1109,12 @@
 "BIOS téléchargé":["BIOS downloaded","BIOS descargada"],
 "Lien enregistré":["Link saved","Enlace guardado"],
 "Aucun BIOS PS2 (.bin) dans le dossier du lien":["No PS2 BIOS (.bin) in the linked folder","No hay BIOS de PS2 (.bin) en la carpeta del enlace"],
-"Lien de dossier Google Drive attendu (…/drive/folders/…)":["A Google Drive folder link is expected (…/drive/folders/…)","Se espera un enlace de carpeta de Google Drive (…/drive/folders/…)"]};
+"Lien de dossier Google Drive attendu (…/drive/folders/…)":["A Google Drive folder link is expected (…/drive/folders/…)","Se espera un enlace de carpeta de Google Drive (…/drive/folders/…)"],
+"Les jaquettes viennent de SteamGridDB.":["Covers come from SteamGridDB.","Las carátulas vienen de SteamGridDB."],
+"Intégrée":["Built-in","Integrada"],
+"Pour récupérer les vraies jaquettes : une clé est déjà intégrée, la vôtre passe avant":["To fetch real covers: a key is already built in, yours takes priority","Para obtener las carátulas reales: ya hay una clave integrada, la tuya tiene prioridad"],
+"Facultatif : une clé est déjà intégrée. La vôtre reste sur votre ordinateur, dans les réglages du lanceur ; videz le champ pour revenir à la clé intégrée.":["Optional: a key is already built in. Yours stays on your computer, in the launcher's settings; clear the field to go back to the built-in key.","Opcional: ya hay una clave integrada. La tuya se queda en tu ordenador, en los ajustes del lanzador; vacía el campo para volver a la clave integrada."],
+"Clé intégrée de SteamGridDB utilisée":["Built-in SteamGridDB key in use","Se usa la clave integrada de SteamGridDB"]};
   const PATTERNS = [["Dernière session : {0}","Last session: {0}","Última sesión: {0}"],
 ["Ajouté le {0}","Added on {0}","Añadido el {0}"],
 ["Aucun jeu ne correspond à « {0} ».","No game matches “{0}”.","Ningún juego coincide con «{0}»."],
