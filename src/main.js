@@ -1467,9 +1467,12 @@ function mergeScanned(list) {
 
 // ---------- Vraies jaquettes (SteamGridDB) ----------
 const SGDB = 'https://www.steamgriddb.com/api/v2';
+// clé partagée par toutes les consoles ; une clé saisie dans Paramètres › Clés et services passe avant
+const SGDB_KEY = '35399c60edb44a6c1ad93b74b2deb12a';
+const sgdbKey = () => library.settings?.sgdbKey || SGDB_KEY;
 
 async function sgdb(route) {
-  const key = library.settings?.sgdbKey;
+  const key = sgdbKey();
   if (!key) throw new Error('NO_KEY');
   const r = await fetch(SGDB + route, { headers: { Authorization: 'Bearer ' + key } });
   if (r.status === 401 || r.status === 403) throw new Error('Clé SteamGridDB refusée : vérifiez-la dans le menu');
@@ -1820,7 +1823,7 @@ ipcMain.handle('art:apply', async (_e, id, coverUrl, heroUrl, gameId) => {
 //   (sans messages de progression, et un jeu introuvable n'est plus recherché à chaque démarrage)
 let artBusy = false;
 ipcMain.handle('art:auto', async (e, redo, quiet) => {
-  if (quiet && (artBusy || !library.settings?.sgdbKey)) return { updated: 0, failed: [], total: 0, games: library.games };
+  if (quiet && (artBusy || !sgdbKey())) return { updated: 0, failed: [], total: 0, games: library.games };
   const todo = library.games.filter((g) =>
     (needsArt(g) && !(quiet && g.artTried)) || (redo && g.coverFrom === 'sgdb' && !g.sgdbLocked));
   if (redo) for (const g of todo) if (g.coverFrom === 'sgdb') { delete g.sgdbId; g.hero = null; }
@@ -2736,7 +2739,7 @@ const fromWin = (event) => event.sender === win?.webContents;
 require('./shop')({ app, ipcMain, send, fromWin, getLibrary: () => library, saveLibrary, pickPath, drives: () => files.drives(), discInfo,
   // jaquette de la boutique par SteamGridDB (si la clé est réglée) : jeux PC et Switch, sans image dans le catalogue
   sgdbLookup: async (name, platform) => {
-    if (!library.settings?.sgdbKey) return null;
+    if (!sgdbKey()) return null;
     const art = await sgdbArt({ name, source: platform === 'pc' ? 'manual' : platform });
     return { cover: art.covers[0]?.url, hero: art.heroes[0]?.url };
   },

@@ -46,7 +46,8 @@ const ARCHIVE = /\.(zip|7z|rar)$/i, IMAGE = /\.(jpe?g|png|webp)$/i, BANNER = /ba
 const extOf = (n) => (String(n).match(/\.[^.]+$/) || [''])[0].toLowerCase();
 const baseOf = (n) => String(n).replace(/\.[^.]+$/, '');
 // "Burnout_3_-_Takedown" → "Burnout 3 - Takedown" ; "Jeu (Europe) [v1]" → "Jeu"
-const gameName = (n) => baseOf(n).replace(/_/g, ' ').replace(/\[[^\]]*\]|\([^)]*\)/g, '').replace(/\s+/g, ' ').trim() || baseOf(n);
+// "2187 - Pokemon - Version Emeraude (F)" (numéro de sortie en tête) → "Pokemon - Version Emeraude"
+const gameName = (n) => baseOf(n).replace(/_/g, ' ').replace(/^\d{3,5}\s+-\s+/, '').replace(/\[[^\]]*\]|\([^)]*\)/g, '').replace(/\s+/g, ' ').trim() || baseOf(n);
 
 async function driveList(id) {
   const r = await fetch(`https://drive.google.com/embeddedfolderview?id=${id}`, { signal: AbortSignal.timeout(20000) });
@@ -115,9 +116,37 @@ async function catalogFromFolder(rootId) {
 
 // ---------- jaquettes automatiques (jeux sans image dans le dossier ou le catalogue) ----------
 // Consoles : base libre de libretro (thumbnails.libretro.com : boîte + écran-titre, noms No-Intro / Redump).
+// Switch : recherche publique de l'eShop Nintendo (sans clé), par identifiant du jeu [0400…] ou par nom.
 // PC et Switch : SteamGridDB, si la clé est réglée (Paramètres › Clés et services).
 const LIBRETRO = { ps2: 'Sony - PlayStation 2', gba: 'Nintendo - Game Boy Advance', gamecube: 'Nintendo - GameCube', wii: 'Nintendo - Wii' };
-const artKey = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/&/g, 'and').toLowerCase().replace(/[^a-z0-9]+/g, '');
+// libretro écrit « Sims 2, The » et remplace & par _ (« SingStar R_B ») : articles ignorés, & et _ comptés comme « and »
+const artKey = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/[&_]/g, ' and ')
+  .toLowerCase().replace(/\bthe\b/g, '').replace(/[^a-z0-9]+/g, '');
+// identifiant d'un jeu Switch dans le nom de son fichier : « StarFox [0400E88025B1A000].nup »
+const titleIdOf = (g) => (g.files || [{ name: g.file }]).map((f) => (String(f.name || '').match(/\[(0[14][0-9a-f]{14})\]/i) || [])[1]).find(Boolean)?.toLowerCase() || '';
+const NINTENDO = { switch2: 'Nintendo Switch 2', switch: 'Nintendo Switch' };
+async function nintendoArt(platform, name, titleId) {
+  if (!NINTENDO[platform]) return null;
+  const search = async (q, fq = '') => {
+    const r = await fetch(`https://searching.nintendo-europe.com/fr/select?wt=json&rows=10&fq=type:GAME${fq}&q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error('eShop ' + r.status);
+    return (await r.json()).response?.docs || [];
+  };
+  const art = (d) => (d?.image_url_sq_s ? { cover: d.image_url_sq_s, banner: d.image_url_h16x9_s || d.image_url_h2x1_s || '' } : null);
+  if (titleId) { const d = (await search('*', '&fq=application_id_s:' + titleId))[0]; if (art(d)) return art(d); }
+  // par nom : jeu de la bonne console, nom identique, puis qui commence par le nom, puis qui le contient (nom assez long)
+  const want = artKey(name);
+  if (want.length < 4) return null;
+  const score = (d) => {
+    const sys = d.system_names_txt || [];
+    if (!sys.some((x) => x.startsWith('Nintendo Switch'))) return 0;
+    const t = artKey(d.title);
+    const s = t === want ? 3 : t.startsWith(want) || want.startsWith(t) ? 2 : want.length >= 6 && t.includes(want) ? 1 : 0;
+    return s && (sys.includes(NINTENDO[platform]) ? s + 0.5 : s);
+  };
+  const best = (await search(name)).map((d) => ({ d, s: score(d) })).filter((x) => x.s).sort((a, b) => b.s - a.s)[0];
+  return art(best?.d);
+}
 // région préférée : Europe / France, puis États-Unis ; démos et prototypes écartés
 const regionScore = (n) => (/demo|beta|proto|taikenban|kiosk|sample/i.test(n) ? -9 : 0) + (/\((?:[^)]*\b)?(Europe|France)\b/i.test(n) ? 3 : /\bUSA\b/.test(n) ? 2 : /\bWorld\b/.test(n) ? 2 : 0) + (/\bFr\b/.test(n) ? 1 : 0);
 
@@ -184,8 +213,8 @@ module.exports = Object.assign(function shop({ app, ipcMain, send, fromWin, getL
     return cover || banner ? { cover, banner } : null;
   }
   // jaquettes trouvées, gardées 30 jours (une recherche sans résultat est refaite le lendemain)
-  const artFile = () => path.join(app.getPath('userData'), 'shop-art', 'found.json');
-  async function autoArt(games) {
+  const artFile = () => path.join(app.getPath('userData'), 'shop-art', 'found-2.json');
+  async function autoArt(games, retry) {
     let cache = {};
     try { cache = JSON.parse(fs.readFileSync(artFile(), 'utf8')); } catch {}
     let changed = false;
@@ -193,9 +222,11 @@ module.exports = Object.assign(function shop({ app, ipcMain, send, fromWin, getL
     await Promise.all(todo.map(async (g) => {
       const k = g.platform + '|' + artKey(g.name);
       let a = cache[k];
-      if (!a || Date.now() - a.at > (a.cover ? 30 : 1) * 86400000) {
+      // pas trouvée : nouvel essai le lendemain, ou tout de suite quand on actualise la boutique
+      if (!a || Date.now() - a.at > (a.cover ? 30 : 1) * 86400000 || (retry && !a.cover)) {
         let found = null;
         try { found = await libretroArt(g.platform, g.name); } catch {}
+        if (!found?.cover) { try { found = (await nintendoArt(g.platform, g.name, titleIdOf(g))) || found; } catch {} }
         if (!found?.cover && sgdbLookup) { try { const x = await sgdbLookup(g.name, g.platform); if (x?.cover) found = { cover: x.cover, banner: x.hero || found?.banner || '' }; } catch {} }
         a = cache[k] = { cover: found?.cover || '', banner: found?.banner || '', at: Date.now() };
         changed = true;
@@ -235,7 +266,7 @@ module.exports = Object.assign(function shop({ app, ipcMain, send, fromWin, getL
       }
       catalog = { ...normalize(raw), url, error: null, at: Date.now() };
       let timer;
-      await Promise.race([autoArt(catalog.games), new Promise((r) => { timer = setTimeout(r, 25000); })]); // pas plus de 25 s d'attente
+      await Promise.race([autoArt(catalog.games, force), new Promise((r) => { timer = setTimeout(r, 25000); })]); // pas plus de 25 s d'attente
       clearTimeout(timer);
       try { fs.writeFileSync(cacheFile(), JSON.stringify(raw)); } catch {}
     } catch (e) {

@@ -1224,7 +1224,7 @@ api.onXboxLogin(async (r) => {
 });
 function artItems() {
   return [
-    { note: 'Les jaquettes viennent de SteamGridDB' + (S.settings.sgdbKey ? '.' : ' : enregistrez d’abord votre clé dans Paramètres › Clés et services.') },
+    { note: 'Les jaquettes viennent de SteamGridDB.' },
     { icon: 'download', label: 'Récupérer les jaquettes manquantes', desc: 'Seulement les jeux sans vraie jaquette', act: () => autoArt(false) },
     { icon: 'refresh', label: 'Refaire les jaquettes automatiques', desc: 'Remplace les jaquettes trouvées automatiquement par la meilleure version (pas celles choisies à la main)', act: () => autoArt(true) },
     { label: 'Retour', act: () => setMenuPage('set:library'), keep: true, back: true },
@@ -1323,7 +1323,7 @@ function settingsCatItems(cat) {
     ],
     keys: [
       { label: 'Clé API Steam', desc: 'Pour voir vos jeux Steam non installés', ok: !!st.steamApiKey, value: st.steamApiKey ? 'Enregistrée' : 'À saisir', act: askSteamKey, again: true },
-      { label: 'Clé SteamGridDB', desc: 'Pour récupérer les vraies jaquettes', ok: !!st.sgdbKey, value: st.sgdbKey ? 'Enregistrée' : 'À saisir', act: askSgdbKey, again: true },
+      { label: 'Clé SteamGridDB', desc: 'Pour récupérer les vraies jaquettes : une clé est déjà intégrée, la vôtre passe avant', ok: true, value: st.sgdbKey ? 'Enregistrée' : 'Intégrée', act: askSgdbKey, again: true },
     ],
   };
   return (pages[cat] || []).filter(Boolean);
@@ -1609,13 +1609,13 @@ async function askSgdbKey() {
     `Les vraies jaquettes viennent de <b>SteamGridDB</b>, une base d'images gratuite.<br>
      1. Connectez-vous sur <a href="https://www.steamgriddb.com/profile/preferences/api" target="_blank">steamgriddb.com → Préférences → API</a> (compte Steam ou autre).<br>
      2. Cliquez sur « Generate API Key », copiez la clé et collez-la ici.<br>
-     <small>La clé reste sur votre ordinateur, dans les réglages du lanceur.</small>`,
+     <small>Facultatif : une clé est déjà intégrée. La vôtre reste sur votre ordinateur, dans les réglages du lanceur ; videz le champ pour revenir à la clé intégrée.</small>`,
     'Enregistrer',
     { html: true, input: { value: S.settings.sgdbKey || '', placeholder: 'Clé API (32 caractères)' } }
   );
   if (key === false) return false;
   S.settings = await api.setSettings({ sgdbKey: key });
-  toast(key ? 'Clé SteamGridDB enregistrée' : 'Clé SteamGridDB supprimée');
+  toast(key ? 'Clé SteamGridDB enregistrée' : 'Clé intégrée de SteamGridDB utilisée');
   return !!key;
 }
 // --- Jeux non installés ---
@@ -1752,7 +1752,6 @@ async function toggleGamePass() {
 
 // Exécute une action SteamGridDB ; demande la clé si besoin
 async function withSgdb(fn) {
-  if (!S.settings.sgdbKey && !(await askSgdbKey())) return;
   try {
     return await fn();
   } catch (e) {
@@ -1775,9 +1774,9 @@ function autoArt(redo = false) {
 }
 api.onArtProgress(({ done, total, name }) => toast(`Jaquettes ${done + 1}/${total} : ${name}…`));
 
-// Recherche automatique des jaquettes des nouveaux jeux, en arrière-plan (si une clé SteamGridDB est enregistrée)
+// Recherche automatique des jaquettes des nouveaux jeux, en arrière-plan
 function newGamesArt() {
-  if (S.settings.sgdbKey) api.artAuto(false, true).catch(() => {});
+  api.artAuto(false, true).catch(() => {});
 }
 // Une jaquette est arrivée : on rafraîchit l'étagère dès qu'on n'est pas en train d'inspecter un boîtier
 let pendingGames = null;
