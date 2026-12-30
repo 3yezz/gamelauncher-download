@@ -384,30 +384,46 @@ module.exports = Object.assign(function shop({ app, ipcMain, send, fromWin, getL
     return best?.p || null;
   }
 
-  // exécutable principal : celui du catalogue, sinon le plus gros .exe (hors installeurs et outils)
-  function findExe(dir, wanted) {
+  // exécutable principal : celui du catalogue, sinon le .exe qui ressemble le plus au jeu.
+  // Note : nom proche de celui du jeu (ou ses initiales), peu enfoncé dans les dossiers, gros ; outils, installeurs,
+  // anti-triche et rapports de plantage écartés. Un jeu qui n'a qu'un installeur (setup.exe) est signalé comme tel.
+  const SKIP_EXE = /unins|setup|install|redist|vc_?redist|vcrun|dxsetup|dxwebsetup|directx|dotnet|ndp\d|crash|report|helper|prereq|update|patch|easyanticheat|^eac|battleye|^be_|unitycrash|crashpad|^7z|^unrar|^winrar|config|settings|benchmark|editor|server|dedicated|touchup|cleanup|activation|register|quicksfv|cefprocess|webhelper|subprocess|^python|^java|^node|^ue\dprereq/i;
+  function findExe(dir, wanted, gameName) {
     if (wanted) {
       const p = path.join(dir, wanted);
       if (fs.existsSync(p)) return p;
       // l'archive contient souvent un dossier racine
       for (const d of fs.readdirSync(dir, { withFileTypes: true })) if (d.isDirectory() && fs.existsSync(path.join(dir, d.name, wanted))) return path.join(dir, d.name, wanted);
     }
-    const skip = /unins|setup|install|redist|vc_?redist|dxsetup|directx|crash|report|helper|prereq|update|launcherpatch/i;
-    let best = null;
+    const key = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const words = String(gameName || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    const want = key(gameName), initials = words.length > 1 ? words.map((w) => (/^\d+$/.test(w) ? w : w[0])).join('') : '';
+    const found = [], installers = [];
     const walk = (d, depth) => {
       let list = [];
       try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
       for (const e of list) {
         const p = path.join(d, e.name);
-        if (e.isDirectory() && depth < 3) walk(p, depth + 1);
-        else if (e.isFile() && /\.exe$/i.test(e.name) && !skip.test(e.name)) {
-          const size = fs.statSync(p).size;
-          if (!best || size > best.size) best = { p, size };
-        }
+        if (e.isDirectory() && depth < 5 && !/^(redist|_?commonredist|directx|vcredist|support|tools?|__installer|_redist|dotnet|prereq|installers?)$/i.test(e.name)) walk(p, depth + 1);
+        else if (e.isFile() && /\.exe$/i.test(e.name)) (SKIP_EXE.test(e.name) ? installers : found).push({ p, depth, size: fs.statSync(p).size, base: key(e.name.replace(/\.exe$/i, '').replace(/[-_ ]?(win(32|64)|x64|x86|shipping|dx1[12]|vulkan|launcher|game)\b/gi, '')) });
       }
     };
     walk(dir, 0);
-    return best?.p || null;
+    const score = (x) => {
+      let s = Math.log2(1 + x.size / 1048576) * 6 - x.depth * 6;
+      if (want && x.base) {
+        if (x.base === want) s += 100;
+        else if (x.base.length >= 3 && (want.includes(x.base) || x.base.includes(want))) s += 60;
+        else if (initials && (x.base === initials || x.base.startsWith(initials))) s += 45;
+      }
+      if (/shipping\.exe$/i.test(x.p)) s += 15;        // Unreal : le vrai jeu (Binaries\Win64\…-Shipping.exe)
+      if (/launcher/i.test(path.basename(x.p))) s -= 10; // un lanceur passe après le jeu lui-même
+      return s;
+    };
+    const best = found.sort((a, b) => score(b) - score(a))[0];
+    if (best) return best.p;
+    if (installers.some((x) => /setup|install/i.test(path.basename(x.p)))) throw new Error('ce jeu contient seulement un installeur (setup.exe) : mettez sur le Drive le jeu déjà installé, en .zip');
+    return null;
   }
 
   async function install(id, base) {
@@ -449,9 +465,18 @@ module.exports = Object.assign(function shop({ app, ipcMain, send, fromWin, getL
           fs.rmSync(a, { force: true });
         }
         flatten(dir);
+        // jeu PC : archive rangée dans l'archive (zip qui contient un .rar ou un .7z) : décompressée à son tour
+        if (g.platform === 'pc') {
+          for (let round = 0; round < 2; round++) {
+            const inner = fs.readdirSync(dir).filter((n) => ARCHIVE.test(n)).map((n) => path.join(dir, n));
+            if (!inner.length || fs.readdirSync(dir).some((n) => /\.exe$/i.test(n))) break;
+            for (const a of inner) { progress(id, { phase: 'extract' }); await extract(a, dir, job); fs.rmSync(a, { force: true }); }
+            flatten(dir);
+          }
+        }
         let entry;
         if (g.platform === 'pc') {
-          const exePath = findExe(dir, g.exe);
+          const exePath = findExe(dir, g.exe, g.name);
           if (!exePath) throw new Error('aucun exécutable trouvé dans l’archive (indique « exe » dans le catalogue)');
           entry = { source: 'manual', name: g.name, exePath, args: g.args, cover: g.cover || undefined, hero: g.banner || undefined, shopId: id };
         } else {
