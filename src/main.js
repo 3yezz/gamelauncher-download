@@ -2377,7 +2377,7 @@ ipcMain.handle('ps2emu:biosUrl', async (_e, url) => {
   url = String(url || '').trim();
   if (url && !shopDrive.folderId(url)) throw new Error('Lien de dossier Google Drive attendu (…/drive/folders/…)');
   library.settings = { ...library.settings, ps2BiosUrl: url };
-  saveLibrary();
+  saveLibrary(library);
   const count = url ? await ps2FetchBios({ force: true }) : 0;
   return { count, state: { ...ps2Emu.state(), biosUrl: url } };
 });
