@@ -2602,6 +2602,9 @@ browser.setConsoleMode(consoleMode); // navigateur en plein écran sur la consol
 const wifiSetup = process.argv.includes('--wifi-setup');
 const CONSOLE_EXIT = { profiles: 3, reboot: 4, off: 5, desktop: 6, relog: 8 };
 let consoleExit = 0;
+// console : fenêtre du lanceur fermée seulement quand l'application quitte vraiment (menus, mise à jour, arrêt de Windows)
+let closeAllowed = false;
+app.on('before-quit', () => { closeAllowed = true; });
 ipcMain.handle('console:mode', () => consoleMode);
 ipcMain.handle('console:power', (event, what) => {
   if (!consoleMode || event.sender !== win?.webContents || !CONSOLE_EXIT[what]) return;
@@ -2676,8 +2679,17 @@ function createWindow() {
     saveLibrary(library);
     send('window:fullscreen', on);
   };
+  // console : Alt+F4 ne ferme pas le lanceur (c'est l'écran du système) ; on en sort seulement par ses menus
+  // (Profils, Redémarrer, Éteindre, Bureau), une mise à jour ou l'arrêt de Windows
+  if (consoleMode && !wifiSetup) {
+    win.webContents.on('before-input-event', (event, input) => {
+      if (input.type === 'keyDown' && input.alt && input.key === 'F4') event.preventDefault();
+    });
+    win.on('session-end', () => { closeAllowed = true; });
+  }
   // fermer le lanceur ferme aussi les jeux en streaming et leurs petites fenêtres (connexion…)
-  win.on('close', () => {
+  win.on('close', (e) => {
+    if (consoleMode && !wifiSetup && !closeAllowed) { e.preventDefault(); return; }
     for (const [key, { cw }] of cloudWins) if (!cw.isDestroyed()) rememberStream(key, cw);
     if (cloudWins.size) saveLibrary(library);
   });
