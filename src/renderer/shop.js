@@ -235,7 +235,7 @@ async function shopAct(act) {
 }
 async function askShopUrl() {
   const url = await askConfirm('Catalogue de la boutique', 'Lien de partage Google Drive du fichier catalog.json (ou adresse HTTPS d’un fichier JSON).', 'Enregistrer',
-    { input: { value: S.settings.shopUrl || '', placeholder: 'https://drive.google.com/file/d/…/view' } });
+    { input: { value: S.settings.shopUrl || '', placeholder: 'https://drive.google.com/drive/folders/…' } });
   if (S.shop) S.overlay = 'shop';
   if (url === false || url == null) return updateUI();
   S.settings = { ...S.settings, shopUrl: url };

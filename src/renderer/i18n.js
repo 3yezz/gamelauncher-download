@@ -1035,7 +1035,8 @@
 "Tout sélectionner":["Select all","Seleccionar todo"],
 "Inspecter":["Inspect","Inspeccionar"],
 "Aller":["Go","Ir"],
-"Fermer le clavier":["Close keyboard","Cerrar el teclado"]};
+"Fermer le clavier":["Close keyboard","Cerrar el teclado"],
+"Lien de partage Google Drive du dossier des jeux (ou du fichier catalog.json)":["Google Drive share link of the games folder (or of the catalog.json file)","Enlace compartido de Google Drive de la carpeta de juegos (o del archivo catalog.json)"]};
   const PATTERNS = [["Dernière session : {0}","Last session: {0}","Última sesión: {0}"],
 ["Ajouté le {0}","Added on {0}","Añadido el {0}"],
 ["Aucun jeu ne correspond à « {0} ».","No game matches “{0}”.","Ningún juego coincide con «{0}»."],

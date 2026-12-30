@@ -2638,7 +2638,7 @@ function checkUpdates() {
 const bluetooth = isMac ? null : require('./bluetooth');
 const fromWin = (event) => event.sender === win?.webContents;
 // Boutique (catalogue Google Drive) : téléchargement et installation des jeux
-require('./shop')({ app, ipcMain, send, fromWin, getLibrary: () => library, saveLibrary, pickPath, drives: () => files.drives(),
+require('./shop')({ app, ipcMain, send, fromWin, getLibrary: () => library, saveLibrary, pickPath, drives: () => files.drives(), discInfo,
   refreshShelf: () => send('art:updated', library.games) });
 ipcMain.handle('bt:scan', (event) => (bluetooth && fromWin(event) ? bluetooth.scan() : { radio: 'unsupported', found: [], paired: [] }));
 ipcMain.handle('bt:pair', (event, id) => (bluetooth && fromWin(event) ? bluetooth.pair(String(id)) : { ok: false }));

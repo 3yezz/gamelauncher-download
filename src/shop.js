@@ -6,7 +6,9 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 
-const MARK = '.game-launcher-shop.json'; // dans le dossier du jeu : identifie une installation de la boutique
+const MARK = '.game-launcher-shop.json';
+// boutique par défaut (dossier Drive des jeux de Game Launcher) ; un autre lien se règle dans les Paramètres
+const DEFAULT_SHOP = 'https://drive.google.com/drive/folders/1I_RWMqQ0Ii19mmfRYA063VMNk_R472iU'; // dans le dossier du jeu : identifie une installation de la boutique
 
 // ---------- Google Drive ----------
 // lien de partage (…/file/d/ID/view, …?id=ID) ou identifiant seul → identifiant
@@ -19,6 +21,98 @@ function driveId(s) {
 const fileUrl = (s) => (driveId(s) ? `https://drive.usercontent.google.com/download?id=${driveId(s)}&export=download&confirm=t` : String(s || ''));
 const imageUrl = (s) => (!s ? '' : driveId(s) ? `https://drive.google.com/thumbnail?id=${driveId(s)}&sz=w1920` : String(s));
 
+// ---------- dossier Google Drive partagé : la boutique se construit toute seule ----------
+// Sous-dossiers par plateforme (PC, GBA, PS2, GameCube, Wii, Switch…). Dans chacun, un jeu = un fichier (archive ou
+// ROM) ou un sous-dossier (tous ses fichiers ; ex. .cue + .bin). Une image du même nom = jaquette ; une image
+// « banner / fond / hero » = image de fond ; un .txt du même nom (ou description.txt) = description.
+// Un catalog.json à la racine du dossier remplace tout cela (format de docs/boutique.md).
+const folderId = (s) => (String(s || '').match(/\/folders\/([\w-]{20,})/) || [])[1] || null;
+const PLATFORMS = [
+  { id: 'pc', label: 'PC', re: /^(pc|windows|win(dows)?\s*games?|jeux\s*pc)$/i },
+  { id: 'gba', label: 'GBA', re: /^(gba|game\s*boy(\s*advance)?|gb|gbc)$/i },
+  { id: 'ps2', label: 'PS2', re: /^(ps2|playstation\s*2)$/i },
+  { id: 'gamecube', label: 'GameCube', re: /^(game\s*cube|gc|ngc)$/i },
+  { id: 'wii', label: 'Wii', re: /^wii$/i },
+  { id: 'switch2', label: 'Switch 2', re: /^(switch\s*2?|nintendo\s*switch\s*2?)$/i },
+];
+const ROM_EXT = {
+  gba: ['.gba', '.gbc', '.gb'],
+  ps2: ['.chd', '.iso', '.cso', '.zso', '.cue', '.mdf', '.nrg'],
+  gamecube: ['.iso', '.rvz', '.gcm', '.gcz', '.ciso', '.wia'],
+  wii: ['.iso', '.rvz', '.wbfs', '.ciso', '.wia', '.wad'],
+  switch2: ['.nsp', '.xci', '.nup', '.nro'],
+};
+const ARCHIVE = /\.(zip|7z|rar)$/i, IMAGE = /\.(jpe?g|png|webp)$/i, BANNER = /banner|fond|hero|background|paysage/i;
+const extOf = (n) => (String(n).match(/\.[^.]+$/) || [''])[0].toLowerCase();
+const baseOf = (n) => String(n).replace(/\.[^.]+$/, '');
+// "Burnout_3_-_Takedown" → "Burnout 3 - Takedown" ; "Jeu (Europe) [v1]" → "Jeu"
+const gameName = (n) => baseOf(n).replace(/_/g, ' ').replace(/\[[^\]]*\]|\([^)]*\)/g, '').replace(/\s+/g, ' ').trim() || baseOf(n);
+
+async function driveList(id) {
+  const r = await fetch(`https://drive.google.com/embeddedfolderview?id=${id}`, { signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(`Google Drive a répondu ${r.status}`);
+  const html = await r.text();
+  if (!html.includes('flip-entries')) throw new Error('dossier Google Drive inaccessible : partagez-le à « Tous les utilisateurs disposant du lien »');
+  const ent = (t) => t.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  return [...html.matchAll(/class="flip-entry" id="entry-([\w-]+)"[\s\S]*?href="([^"]+)"[\s\S]*?flip-entry-title">([^<]*)</g)]
+    .map((m) => ({ id: m[1], folder: m[2].includes('/folders/'), name: ent(m[3]) }));
+}
+async function driveText(id) {
+  try { const r = await fetch(fileUrl(id), { signal: AbortSignal.timeout(15000) }); return r.ok ? (await r.text()).replace(/^\uFEFF/, '').trim().slice(0, 4000) : ''; } catch { return ''; }
+}
+const platformOf = (name) => PLATFORMS.find((p) => p.re.test(name.trim()));
+const guessPlatform = (name) => { const e = extOf(name); return ARCHIVE.test(name) ? 'pc' : Object.keys(ROM_EXT).find((k) => k !== 'gamecube' && k !== 'wii' && k !== 'ps2' && ROM_EXT[k].includes(e)); };
+const isGameFile = (name, plat) => ARCHIVE.test(name) || (plat === 'pc' ? /\.exe$/i.test(name) : (ROM_EXT[plat] || []).includes(extOf(name)) || /\.(bin|img)$/i.test(name));
+
+// catalogue tiré d'un dossier : { name, games } au format de normalize()
+async function catalogFromFolder(rootId) {
+  const root = await driveList(rootId);
+  const cat = root.find((f) => !f.folder && /^catalog\.json$/i.test(f.name));
+  if (cat) {
+    const r = await fetch(fileUrl(cat.id), { signal: AbortSignal.timeout(30000) });
+    return JSON.parse((await r.text()).replace(/^\uFEFF/, ''));
+  }
+  const games = [];
+  // jeux d'un dossier de plateforme (ou de la racine, plateforme devinée par l'extension)
+  async function fromList(list, plat) {
+    const files = list.filter((f) => !f.folder);
+    const images = files.filter((f) => IMAGE.test(f.name)), texts = files.filter((f) => /\.txt$/i.test(f.name));
+    const jobs = [];
+    for (const f of files) {
+      const p = plat || guessPlatform(f.name);
+      if (!p || !isGameFile(f.name, p)) continue;
+      const b = baseOf(f.name).toLowerCase();
+      const img = images.filter((i) => baseOf(i.name).toLowerCase().startsWith(b));
+      const txt = texts.find((x) => baseOf(x.name).toLowerCase() === b);
+      jobs.push((async () => games.push({ name: gameName(f.name), platform: p, files: [{ id: f.id, name: f.name }],
+        cover: img.find((i) => !BANNER.test(i.name.slice(b.length)))?.id, banner: img.find((i) => BANNER.test(i.name.slice(b.length)))?.id,
+        description: txt ? await driveText(txt.id) : '' }))());
+    }
+    // un sous-dossier = un jeu (tous ses fichiers)
+    for (const d of list.filter((f) => f.folder).slice(0, 200)) {
+      jobs.push((async () => {
+        const inner = await driveList(d.id).catch(() => []);
+        const parts = inner.filter((f) => !f.folder && !IMAGE.test(f.name) && !/\.txt$/i.test(f.name));
+        const p = plat || parts.map((f) => guessPlatform(f.name)).find(Boolean);
+        if (!p || !parts.some((f) => isGameFile(f.name, p))) return;
+        const imgs = inner.filter((f) => !f.folder && IMAGE.test(f.name));
+        const txt = inner.find((f) => !f.folder && /\.txt$/i.test(f.name));
+        games.push({ name: d.name.replace(/_/g, ' ').trim(), platform: p, files: parts.map((f) => ({ id: f.id, name: f.name })),
+          cover: imgs.find((i) => !BANNER.test(i.name))?.id, banner: imgs.find((i) => BANNER.test(i.name))?.id,
+          description: txt ? await driveText(txt.id) : '' });
+      })());
+    }
+    await Promise.all(jobs);
+  }
+  const loose = root.filter((f) => !f.folder || !platformOf(f.name));
+  await Promise.all([
+    fromList(loose, null),
+    ...root.filter((f) => f.folder && platformOf(f.name)).map(async (d) => fromList(await driveList(d.id), platformOf(d.name).id)),
+  ]);
+  games.sort((a, b) => a.name.localeCompare(b.name));
+  return { name: '', games };
+}
+
 const slug = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
 // nom de dossier valide sous Windows
 const folderName = (s) => String(s || 'Jeu').replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/[. ]+$/, '').trim() || 'Jeu';
@@ -29,21 +123,24 @@ function normalize(raw) {
   const seen = new Set();
   const games = [];
   for (const g of list) {
-    if (!g || !g.name || !g.file) continue;
-    let id = slug(g.id || g.name);
+    if (!g || !g.name || (!g.file && !g.files?.length)) continue;
+    const platform = PLATFORMS.find((p) => p.id === g.platform)?.id || 'pc';
+    let id = slug(g.id || (g.platform && g.platform !== 'pc' ? g.platform + '-' + g.name : g.name));
     while (seen.has(id)) id += '-2';
     seen.add(id);
     games.push({
-      id, name: String(g.name), description: String(g.description || ''), category: String(g.category || 'Jeux'),
+      id, name: String(g.name), description: String(g.description || ''), platform,
+      category: String(g.category || (platform === 'pc' && !g.platform ? 'Jeux' : PLATFORMS.find((p) => p.id === platform).label)),
       developer: String(g.developer || ''), year: g.year ? String(g.year) : '', version: String(g.version || '1'),
-      size: Number(g.size) || 0, featured: !!g.featured, file: String(g.file), exe: g.exe ? String(g.exe) : '', args: String(g.args || ''),
+      size: Number(g.size) || 0, featured: !!g.featured, file: String(g.file || ''),
+      files: Array.isArray(g.files) ? g.files.filter((f) => f?.id && f?.name).map((f) => ({ id: String(f.id), name: folderName(f.name) })) : null, exe: g.exe ? String(g.exe) : '', args: String(g.args || ''),
       cover: imageUrl(g.cover), banner: imageUrl(g.banner || g.cover), addedAt: g.added ? Date.parse(g.added) || 0 : 0,
     });
   }
   return { name: String(raw?.name || ''), games };
 }
 
-module.exports = function shop({ app, ipcMain, send, fromWin, getLibrary, saveLibrary, pickPath, drives, refreshShelf }) {
+module.exports = function shop({ app, ipcMain, send, fromWin, getLibrary, saveLibrary, pickPath, drives, refreshShelf, discInfo }) {
   const cacheFile = () => path.join(app.getPath('userData'), 'shop-catalog.json');
   const jobs = new Map(); // id → { abort, child, state }
   let catalog = null;
@@ -59,15 +156,18 @@ module.exports = function shop({ app, ipcMain, send, fromWin, getLibrary, saveLi
   }
 
   async function loadCatalog(force) {
-    const url = settings().shopUrl;
+    const url = settings().shopUrl ?? DEFAULT_SHOP;
     if (!url) return { games: [], error: null, url: '' };
     if (catalog && !force) return catalog;
     try {
-      const r = await fetch(fileUrl(url), { signal: AbortSignal.timeout(30000) });
-      if (!r.ok) throw new Error(`le serveur a répondu ${r.status}`);
-      const text = await r.text();
       let raw;
-      try { raw = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new Error('ce lien ne donne pas un fichier JSON (fichier partagé « Tous les utilisateurs disposant du lien » ?)'); }
+      if (folderId(url)) raw = await catalogFromFolder(folderId(url)); // lien d'un dossier Drive
+      else {
+        const r = await fetch(fileUrl(url), { signal: AbortSignal.timeout(30000) });
+        if (!r.ok) throw new Error(`le serveur a répondu ${r.status}`);
+        const text = await r.text();
+        try { raw = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new Error('ce lien ne donne pas un fichier JSON (fichier partagé « Tous les utilisateurs disposant du lien » ?)'); }
+      }
       catalog = { ...normalize(raw), url, error: null, at: Date.now() };
       try { fs.writeFileSync(cacheFile(), JSON.stringify(raw)); } catch {}
     } catch (e) {
@@ -95,11 +195,11 @@ module.exports = function shop({ app, ipcMain, send, fromWin, getLibrary, saveLi
   }
 
   // ---------- téléchargement (reprise si un .part existe déjà) ----------
-  async function download(url, dest, id, signal) {
+  async function download(url, dest, id, signal, step = '') {
     const part = dest + '.part';
     let got = fs.existsSync(part) ? fs.statSync(part).size : 0;
     const res = await fetch(url, { headers: got ? { Range: `bytes=${got}-` } : {}, signal });
-    if (res.status === 416) { fs.renameSync(part, dest); return; } // déjà complet
+    if (res.status === 416) { fs.renameSync(part, dest); return null; } // déjà complet
     if (!res.ok) throw new Error(`téléchargement refusé (${res.status})`);
     if (/text\/html/i.test(res.headers.get('content-type') || '')) {
       throw new Error('Google Drive refuse le fichier : vérifie qu’il est partagé à « Tous les utilisateurs disposant du lien », ou le quota de téléchargement du jour est dépassé (réessaie plus tard)');
@@ -118,7 +218,7 @@ module.exports = function shop({ app, ipcMain, send, fromWin, getLibrary, saveLi
         if (now - last > 400) {
           if (last) speed = ((got - lastGot) * 1000) / (now - last);
           last = now; lastGot = got;
-          progress(id, { phase: 'download', got, total, speed });
+          progress(id, { phase: 'download', got, total, speed, step });
         }
       }
     } finally {
@@ -126,6 +226,9 @@ module.exports = function shop({ app, ipcMain, send, fromWin, getLibrary, saveLi
     }
     if (total && got < total) throw new Error('téléchargement interrompu');
     fs.renameSync(part, dest);
+    const cd = res.headers.get('content-disposition') || '';
+    const m = cd.match(/filename\*=UTF-8''([^;]+)/i) || cd.match(/filename="([^"]+)"/i);
+    try { return m ? folderName(decodeURIComponent(m[1])) : null; } catch { return m ? folderName(m[1]) : null; }
   }
 
   function extract(archive, dir, job) {
@@ -160,6 +263,26 @@ module.exports = function shop({ app, ipcMain, send, fromWin, getLibrary, saveLi
       child.on('error', () => resolve());
       child.on('close', () => resolve());
     });
+  }
+
+  // fichier du jeu de console : la feuille de piste (.cue) avant ses .bin, sinon le plus gros fichier reconnu
+  function findRom(dir, platform) {
+    const exts = ROM_EXT[platform] || [];
+    let best = null;
+    const walk = (d, depth) => {
+      let list = [];
+      try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+      for (const e of list) {
+        const p = path.join(d, e.name);
+        if (e.isDirectory() && depth < 2) walk(p, depth + 1);
+        else if (e.isFile() && exts.includes(extOf(e.name))) {
+          const rank = extOf(e.name) === '.cue' ? 2 : 1, size = fs.statSync(p).size;
+          if (!best || rank > best.rank || (rank === best.rank && size > best.size)) best = { p, size, rank };
+        }
+      }
+    };
+    walk(dir, 0);
+    return best?.p || null;
   }
 
   // exécutable principal : celui du catalogue, sinon le plus gros .exe (hors installeurs et outils)
@@ -206,27 +329,48 @@ module.exports = function shop({ app, ipcMain, send, fromWin, getLibrary, saveLi
     jobs.set(id, job);
     progress(id, job.state);
     const old = installs()[id];
-    const dir = old?.dir && fs.existsSync(old.dir) ? old.dir : path.join(base, folderName(g.name));
-    const archive = path.join(base, `.${id}.download`);
+    // jeux de console rangés par plateforme : X:\Jeux\PS2\Burnout 3 - Takedown
+    const dir = old?.dir && fs.existsSync(old.dir) ? old.dir : g.platform === 'pc' ? path.join(base, folderName(g.name)) : path.join(base, folderName(g.category), folderName(g.name));
     (async () => {
       try {
-        await download(fileUrl(g.file), archive, id, ctrl.signal);
-        progress(id, { phase: 'extract' });
+        const parts = g.files?.length ? g.files.map((f) => ({ url: fileUrl(f.id), name: f.name })) : [{ url: fileUrl(g.file), name: null }];
         fs.mkdirSync(dir, { recursive: true });
-        await extract(archive, dir, job);
-        fs.rmSync(archive, { force: true });
+        const archives = [];
+        for (let n = 0; n < parts.length; n++) {
+          const tmp = path.join(base, `.${id}.${n}.download`);
+          const step = parts.length > 1 ? `${n + 1}/${parts.length}` : '';
+          const served = await download(parts[n].url, tmp, id, ctrl.signal, step);
+          const name = parts[n].name || served || (g.platform === 'pc' ? 'jeu.zip' : 'jeu');
+          if (ARCHIVE.test(name) || (g.platform === 'pc' && !/\.exe$/i.test(name))) archives.push(tmp);
+          else fs.renameSync(tmp, path.join(dir, name));
+        }
+        for (const a of archives) {
+          progress(id, { phase: 'extract' });
+          await extract(a, dir, job);
+          fs.rmSync(a, { force: true });
+        }
         flatten(dir);
-        const exePath = findExe(dir, g.exe);
-        if (!exePath) throw new Error('aucun exécutable trouvé dans l’archive (indique « exe » dans le catalogue)');
-        fs.writeFileSync(path.join(dir, MARK), JSON.stringify({ id, version: g.version, exe: path.relative(dir, exePath) }));
+        let entry;
+        if (g.platform === 'pc') {
+          const exePath = findExe(dir, g.exe);
+          if (!exePath) throw new Error('aucun exécutable trouvé dans l’archive (indique « exe » dans le catalogue)');
+          entry = { source: 'manual', name: g.name, exePath, args: g.args, cover: g.cover || undefined, hero: g.banner || undefined, shopId: id };
+        } else {
+          const romPath = findRom(dir, g.platform);
+          if (!romPath) throw new Error('aucun fichier de jeu ' + g.category + ' trouvé dans ce qui a été téléchargé');
+          let source = g.platform;
+          if (source === 'gamecube' || source === 'wii') { try { source = discInfo(romPath).platform || source; } catch {} }
+          entry = { source, appId: romPath.toLowerCase(), name: g.name, romPath, cover: g.cover || undefined, hero: g.banner || undefined, shopId: id };
+        }
+        const target = entry.exePath || entry.romPath;
+        fs.writeFileSync(path.join(dir, MARK), JSON.stringify({ id, version: g.version, file: path.relative(dir, target) }));
         // sur l'étagère (ou mise à jour de la fiche existante)
         const lib = getLibrary();
-        const entry = { name: g.name, exePath, args: g.args, cover: g.cover || undefined, hero: g.banner || undefined, shopId: id };
         const i = lib.games.findIndex((x) => x.shopId === id);
         if (i >= 0) lib.games[i] = { ...lib.games[i], ...entry };
-        else lib.games.push({ id: crypto.randomUUID(), source: 'manual', favorite: false, playtime: 0, lastPlayed: null, addedAt: Date.now(), ...entry });
+        else lib.games.push({ id: crypto.randomUUID(), favorite: false, playtime: 0, lastPlayed: null, addedAt: Date.now(), args: '', ...entry });
         saveLibrary(lib);
-        setInstall(id, { dir, exePath, version: g.version, at: Date.now() });
+        setInstall(id, { dir, exePath: target, version: g.version, at: Date.now() });
         jobs.delete(id);
         progress(id, { phase: 'installed', dir });
         refreshShelf();
@@ -273,5 +417,5 @@ module.exports = function shop({ app, ipcMain, send, fromWin, getLibrary, saveLi
   });
   // fermer Game Launcher pendant un téléchargement : on arrête proprement (le .part reste pour la reprise)
   app.on('before-quit', () => { for (const j of jobs.values()) j.abort(); });
-  return { driveId, fileUrl, imageUrl, normalize };
+  return { driveId, fileUrl, imageUrl, normalize, catalogFromFolder };
 };

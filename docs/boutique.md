@@ -1,8 +1,29 @@
 # Boutique : le fichier catalogue
 
-La boutique de Game Launcher lit un fichier `catalog.json`. Son lien se règle dans **Paramètres › Boutique › Lien du catalogue**. Ce lien peut être un lien de partage Google Drive ou une adresse HTTPS.
+La boutique de Game Launcher lit un **dossier Google Drive partagé**, ou un fichier `catalog.json`. Son lien se règle dans **Paramètres › Boutique › Lien du catalogue**. Sans réglage, la boutique utilise le dossier Drive de Game Launcher.
 
-## Sur Google Drive
+## Dossier Google Drive (le plus simple)
+
+Partagez le dossier en **« Tous les utilisateurs disposant du lien »**, puis rangez les jeux dans un sous-dossier par plateforme :
+
+```
+Game Launcher/
+  PC/        Mon Jeu.zip            (archive .zip, .7z ou .rar avec le jeu)
+  GBA/       Mon Jeu.gba            (ROM, ou archive qui la contient)
+  PS2/       Mon Jeu.iso            (.iso, .chd, .cso, ou un sous-dossier avec .cue + .bin)
+  GameCube/  Wii/                   (.iso, .rvz, .wbfs…)
+  Switch2/   Mon Jeu.nsp            (.nsp, .xci, .nup)
+```
+
+- Un fichier = un jeu ; son nom devient le nom du jeu (`Burnout_3_-_Takedown.iso` → « Burnout 3 - Takedown »).
+- Un sous-dossier = un jeu fait de plusieurs fichiers, tous téléchargés.
+- `Mon Jeu.jpg` (même nom que le jeu) = jaquette ; `Mon Jeu banner.jpg` (ou `fond`, `hero`) = image de fond ; `Mon Jeu.txt` = description. Dans un sous-dossier : la première image, une image `banner`, et un `.txt`.
+- Les jeux de console s'installent dans `<dossier choisi>\<plateforme>\<jeu>` et s'ouvrent avec l'émulateur de Game Launcher.
+- Un `catalog.json` posé à la racine du dossier remplace cette lecture automatique (format ci-dessous ; ajoutez `"platform": "ps2"` pour un jeu de console).
+
+
+
+## Fichier catalog.json sur Google Drive
 
 1. Mettez chaque jeu dans une archive `.zip` ou `.7z` (un seul dossier dedans convient aussi), puis envoyez-la sur Drive.
 2. Partagez chaque archive, chaque image et `catalog.json` en mode **« Tous les utilisateurs disposant du lien »**.
