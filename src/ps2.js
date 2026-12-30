@@ -122,8 +122,28 @@ module.exports = function ps2({ app, send }) {
     return bins.length;
   }
   // BIOS absent : repris tout seul d'un dossier connu (émulateurs de la console, Documents\\PCSX2, ancien PCSX2)
+  // dossier « bios » de l'application : src\bios quand Game Launcher tourne depuis ses sources, et dossier « bios »
+  // à côté de Game Launcher.exe une fois installé (ex. C:\Console\Game Launcher\bios). Un BIOS posé là est repris
+  // dès que Game Launcher regarde (démarrage, lancement d'un jeu PS2, Paramètres › Émulateurs), même si un autre est déjà là.
+  // Jamais publié : src\bios est exclu de la compilation (package.json) et de git (.gitignore).
+  const appBiosDirs = () => [path.join(app.getAppPath(), 'src', 'bios'), path.join(path.dirname(process.execPath), 'bios')];
+  function appBios() {
+    let n = 0;
+    const have = new Set(biosFiles().map((f) => f.toLowerCase()));
+    for (const d of appBiosDirs()) {
+      try {
+        if (!fs.existsSync(d)) continue;
+        const scan = (x, depth) => fs.readdirSync(x, { withFileTypes: true }).flatMap((e) =>
+          e.isDirectory() && depth < 2 ? scan(path.join(x, e.name), depth + 1) : e.isFile() && /\.bin$/i.test(e.name) && fs.statSync(path.join(x, e.name)).size >= 4 * 1024 * 1024 ? [e.name] : []);
+        if (scan(d, 0).some((f) => !have.has(f.toLowerCase()))) n += importBios(d);
+      } catch {}
+    }
+    return n > 0;
+  }
   function autoBios(extra = []) {
-    if (!installed() || biosFiles().length) return false;
+    if (!installed()) return false;
+    const fromApp = appBios();
+    if (biosFiles().length) return fromApp;
     for (const d of [path.join(SYSTEM_DIR, 'bios'), path.join(app.getPath('documents'), 'PCSX2', 'bios'), ...extra]) {
       try { if (d && fs.existsSync(d) && importBios(d)) return true; } catch {}
     }

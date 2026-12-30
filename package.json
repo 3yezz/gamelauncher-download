@@ -12,7 +12,8 @@
     "appId": "com.gamelauncher.app",
     "productName": "Game Launcher",
     "files": [
-      "src/**/*"
+      "src/**/*",
+      "!src/bios/**"
     ],
     "win": {
       "target": "nsis",
