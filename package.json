@@ -1,6 +1,6 @@
 {
   "name": "game-launcher",
-  "version": "1.0.43",
+  "version": "1.0.44",
   "description": "Lanceur de jeux Electron",
   "main": "src/main.js",
   "scripts": {
