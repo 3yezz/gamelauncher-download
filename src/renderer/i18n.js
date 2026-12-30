@@ -1100,7 +1100,16 @@
 "Téléchargement…":["Downloading…","Descargando…"],
 "Aucune description pour ce jeu.":["No description for this game.","No hay descripción para este juego."],
 "Sur l’étagère":["On the shelf","En la estantería"],
-"Jeu PC":["PC game","Juego de PC"]};
+"Jeu PC":["PC game","Juego de PC"],
+"Lien du BIOS PS2":["PS2 BIOS link","Enlace de la BIOS de PS2"],
+"Dossier Google Drive de votre BIOS : téléchargé tout seul s’il manque":["Google Drive folder with your BIOS: downloaded automatically if missing","Carpeta de Google Drive con tu BIOS: se descarga sola si falta"],
+"Lien de partage Google Drive du dossier qui contient le BIOS de votre PS2 (partagé à « Tous les utilisateurs disposant du lien »). Il reste sur cette console.":["Google Drive share link of the folder containing your PS2 BIOS (shared with “Anyone with the link”). It stays on this console.","Enlace para compartir de Google Drive de la carpeta con la BIOS de tu PS2 (compartida con «Cualquier persona con el enlace»). Se queda en esta consola."],
+"BIOS PS2 : téléchargement…":["PS2 BIOS: downloading…","BIOS de PS2: descargando…"],
+"Lien du BIOS retiré":["BIOS link removed","Enlace de la BIOS eliminado"],
+"BIOS téléchargé":["BIOS downloaded","BIOS descargada"],
+"Lien enregistré":["Link saved","Enlace guardado"],
+"Aucun BIOS PS2 (.bin) dans le dossier du lien":["No PS2 BIOS (.bin) in the linked folder","No hay BIOS de PS2 (.bin) en la carpeta del enlace"],
+"Lien de dossier Google Drive attendu (…/drive/folders/…)":["A Google Drive folder link is expected (…/drive/folders/…)","Se espera un enlace de carpeta de Google Drive (…/drive/folders/…)"]};
   const PATTERNS = [["Dernière session : {0}","Last session: {0}","Última sesión: {0}"],
 ["Ajouté le {0}","Added on {0}","Añadido el {0}"],
 ["Aucun jeu ne correspond à « {0} ».","No game matches “{0}”.","Ningún juego coincide con «{0}»."],
@@ -1237,7 +1246,9 @@
 ["{0} BIOS importés","{0} BIOS files imported","{0} BIOS importadas"],
 ["Jeux {0}","{0} games","Juegos de {0}"],
 ["Jeu {0}","{0} game","Juego de {0}"],
-["Émulateur : {0}","Emulator: {0}","Emulador: {0}"]];
+["Émulateur : {0}","Emulator: {0}","Emulador: {0}"],
+["{0} BIOS téléchargés","{0} BIOS files downloaded","{0} BIOS descargadas"],
+["téléchargement du BIOS refusé ({0})","BIOS download refused ({0})","descarga de la BIOS rechazada ({0})"]];
   const SUPPORTED = ['fr', 'en', 'es'];
   const norm = (s) => s.replace(/[\u2019]/g, "'").replace(/\u00a0|\u202f/g, ' ').replace(/\s+/g, ' ').trim();
   function detect() {

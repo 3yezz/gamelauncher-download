@@ -2106,6 +2106,19 @@ async function ps2Install() {
   } catch (e) { S.ps2 = { ...S.ps2, installing: null }; toast(cleanErr(e), true); }
   if (S.overlay === 'menu') renderMenu();
 }
+async function ps2BiosLink() {
+  const p = S.ps2 || {};
+  const url = await askConfirm('Lien du BIOS PS2', 'Lien de partage Google Drive du dossier qui contient le BIOS de votre PS2 (partagé à « Tous les utilisateurs disposant du lien »). Il reste sur cette console.', 'Enregistrer',
+    { input: { value: p.biosUrl || '', placeholder: 'https://drive.google.com/drive/folders/…' } });
+  if (url === false || url == null) return updateUI();
+  toast('BIOS PS2 : téléchargement…');
+  try {
+    const r = await api.ps2emu('biosUrl', url);
+    S.ps2 = r.state;
+    toast(!url ? 'Lien du BIOS retiré' : r.count ? (r.count > 1 ? `${r.count} BIOS téléchargés` : 'BIOS téléchargé') : 'Lien enregistré');
+  } catch (e) { toast(cleanErr(e), true); S.ps2 = null; }
+  updateUI();
+}
 async function ps2ImportBios(folder) {
   try {
     const r = await api.ps2emu('importBios', folder);
@@ -2139,6 +2152,7 @@ function ps2Items() {
     head, toggle,
     { label: 'BIOS PS2', desc: bios.length ? p.biosName || bios[0] : 'Indispensable : le fichier .bin du BIOS de votre propre PS2', ok: !!bios.length, value: bios.length ? 'Installé' : 'À importer', keep: true, act: () => ps2ImportBios(false) },
     { label: 'Importer un dossier de BIOS…', desc: 'Tous les BIOS d’un dossier', keep: true, act: () => ps2ImportBios(true) },
+    { icon: 'link', label: 'Lien du BIOS PS2', desc: p.biosUrl || 'Dossier Google Drive de votre BIOS : téléchargé tout seul s’il manque', ok: !!p.biosUrl, value: p.biosUrl ? 'Enregistré' : 'À saisir', act: ps2BiosLink, again: true },
     bios.length > 1 && { label: 'BIOS utilisé', desc: 'Région de la console émulée', value: (p.biosName || bios[0]).replace(/\.bin$/i, ''), cycle: true, keep: true,
       act: async () => { try { S.ps2 = await api.ps2emu('setBios', bios[(bios.indexOf(p.biosName) + 1) % bios.length]); } catch (e) { toast(cleanErr(e), true); } } },
     cyc('upscale', 'Résolution', 'Plus haut = plus net, mais plus exigeant pour la carte graphique'),

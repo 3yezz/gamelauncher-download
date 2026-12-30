@@ -1174,6 +1174,7 @@ let gbaPlayer = null; // émulateur GBA intégré (gba.js), sauf si VisualBoyAdv
 const gbaBuiltin = () => library.settings?.gbaBuiltin !== false;
 // émulateur PS2 intégré (ps2.js : PCSX2 installé et configuré par Game Launcher), sauf si un autre PCSX2 est choisi
 const ps2Emu = require('./ps2')({ app, send });
+const shopDrive = require('./shop').drive;
 const ps2Builtin = () => !isMac && library.settings?.ps2Builtin !== false;
 // PCSX2 déjà installé ailleurs (choisi dans les Paramètres, ou dossier habituel) : repris par l'émulateur intégré
 const ps2External = () => library.settings?.emus?.ps2 || ['H:\\Games\\PCSX2\\pcsx2-qt.exe', EMUS.ps2.exe].find((p) => fs.existsSync(p)) || EMUS.ps2.exe;
@@ -1639,6 +1640,7 @@ async function launchGame(id) {
     if (builtinPs2 && !ps2Emu.installed() && ps2Emu.fromSystem()) { await ps2Emu.install(); }
     if (builtinPs2 && !ps2Emu.installed()) throw new Error('Installez d’abord l’émulateur PS2 intégré : Paramètres › Émulateurs');
     if (builtinPs2) ps2AutoBios();
+    if (builtinPs2 && !ps2Emu.biosFiles().length) { try { await ps2FetchBios(); } catch (e) { console.error('BIOS PS2 :', e.message); } }
     if (builtinPs2 && !ps2Emu.biosFiles().length) throw new Error('Ajoutez le BIOS de votre PS2 : Paramètres › Émulateurs › BIOS PS2');
     if (!fs.existsSync(retroExe(emu))) throw new Error('Émulateur introuvable : ' + retroExe(emu));
     if (!fs.existsSync(g.romPath)) throw new Error('Fichier du jeu introuvable : ' + g.romPath);
@@ -2336,7 +2338,49 @@ ipcMain.handle('emuLang:set',(_e, emu, fr) => {
 const ps2Busy = () => [...running.keys()].some((id) => EMU_OF[library.games.find((g) => g.id === id)?.source] === 'ps2');
 // BIOS cherché aussi à côté d'un PCSX2 déjà présent (choisi dans les Paramètres ou dossier habituel)
 const ps2AutoBios = () => ps2Emu.autoBios(isMac ? [] : [path.join(path.dirname(ps2External()), 'bios')]);
-ipcMain.handle('ps2emu:state', () => { ps2AutoBios(); return ps2Emu.state(); });
+ipcMain.handle('ps2emu:state', () => { ps2AutoBios(); return { ...ps2Emu.state(), biosUrl: library.settings?.ps2BiosUrl || '', biosFetching: !!ps2BiosJob }; });
+// BIOS PS2 téléchargé depuis le lien réglé sur cette console (dossier Google Drive de l'utilisateur, partagé par lien).
+// Le lien n'est que dans les réglages de la console (ou perso\ps2-bios-url.txt des ISO du propriétaire), jamais dans le code.
+let ps2BiosJob = null;
+function ps2BiosUrl() {
+  if (library.settings?.ps2BiosUrl) return library.settings.ps2BiosUrl;
+  try { return fs.readFileSync('C:\\Console\\emulators\\ps2-bios-url.txt', 'utf8').trim(); } catch { return ''; }
+}
+function ps2FetchBios({ force } = {}) {
+  if (ps2BiosJob) return ps2BiosJob;
+  const id = shopDrive.folderId(ps2BiosUrl());
+  if (!id || isMac || !ps2Emu.installed() || (!force && ps2Emu.biosFiles().length)) return Promise.resolve(0);
+  ps2BiosJob = (async () => {
+    const found = [];
+    const walk = async (fid, depth) => {
+      for (const f of await shopDrive.driveList(fid)) {
+        if (f.folder && depth < 2) await walk(f.id, depth + 1);
+        else if (!f.folder && /\.(bin|rom\d?|erom|mec|nvm)$/i.test(f.name)) found.push(f);
+      }
+    };
+    await walk(id, 0);
+    if (!found.some((f) => /\.bin$/i.test(f.name))) throw new Error('Aucun BIOS PS2 (.bin) dans le dossier du lien');
+    const tmp = path.join(app.getPath('userData'), 'emulators', `.bios-${Date.now()}`);
+    fs.mkdirSync(tmp, { recursive: true });
+    try {
+      for (const f of found) {
+        const r = await fetch(shopDrive.fileUrl(f.id), { signal: AbortSignal.timeout(120000) });
+        if (!r.ok) throw new Error(`téléchargement du BIOS refusé (${r.status})`);
+        fs.writeFileSync(path.join(tmp, path.basename(f.name)), Buffer.from(await r.arrayBuffer()));
+      }
+      return ps2Emu.importBios(tmp);
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  })().finally(() => { ps2BiosJob = null; });
+  return ps2BiosJob;
+}
+ipcMain.handle('ps2emu:biosUrl', async (_e, url) => {
+  url = String(url || '').trim();
+  if (url && !shopDrive.folderId(url)) throw new Error('Lien de dossier Google Drive attendu (…/drive/folders/…)');
+  library.settings = { ...library.settings, ps2BiosUrl: url };
+  saveLibrary();
+  const count = url ? await ps2FetchBios({ force: true }) : 0;
+  return { count, state: { ...ps2Emu.state(), biosUrl: url } };
+});
 ipcMain.handle('ps2emu:install', async () => {
   if (ps2Busy()) throw new Error('Fermez d’abord le jeu PS2 en cours');
   const r = await ps2Emu.install({ adopt: ps2External() });
@@ -2644,8 +2688,9 @@ app.whenReady().then(() => {
   if (wifiSetup) return createWindow(); // ni recherche de jeux, ni mise à jour : seulement le Wi-Fi
   // émulateur PS2 intégré : copié pour ce profil depuis celui installé avec le système (C:\Console\emulators)
   if (ps2Builtin() && !ps2Emu.installed() && ps2Emu.fromSystem()) {
-    ps2Emu.install().then(() => mergeScanned(scanRetro())).catch((e) => console.error('PCSX2 de la console :', e.message));
-  }
+    ps2Emu.install().then(() => mergeScanned(scanRetro())).catch((e) => console.error('PCSX2 de la console :', e.message))
+      .then(() => ps2FetchBios()).catch((e) => console.error('BIOS PS2 :', e.message));
+  } else if (ps2Builtin()) ps2FetchBios().catch((e) => console.error('BIOS PS2 :', e.message));
   // les jeux Switch 2 sont ajoutés automatiquement à chaque démarrage
   try {
     pruneMissingSwitch2();

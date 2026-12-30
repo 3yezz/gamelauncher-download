@@ -66,7 +66,7 @@ module.exports = function ps2({ app, send }) {
     for (const [k, v] of Object.entries(DEFAULTS)) { const [sec, key] = SETTINGS[k]; if (get(i, sec, key) === undefined) set(i, sec, key, v); }
     set(i, 'Folders', 'Bios', 'bios');
     const bios = biosFiles();
-    if (bios.length && !bios.includes(get(i, 'Filenames', 'BIOS'))) set(i, 'Filenames', 'BIOS', bios.sort()[0]);
+    if (bios.length && !bios.includes(get(i, 'Filenames', 'BIOS'))) set(i, 'Filenames', 'BIOS', bios.find((n) => /eur|pal/i.test(n)) || bios.sort()[0]);
     set(i, 'InputSources', 'SDL', 'true');
     set(i, 'InputSources', 'XInput', 'false');
     // manette : disposition Xbox tant que la manette 1 n'est pas réglée (Commandes des émulateurs)
@@ -110,7 +110,10 @@ module.exports = function ps2({ app, send }) {
     };
     if (st.isDirectory()) scan(src, 0);
     else { files.push(src); const base = src.replace(/\.[^.]+$/, ''); for (const x of ['.rom1', '.rom2', '.erom', '.nvm', '.mec']) if (fs.existsSync(base + x)) files.push(base + x); }
-    const bins = files.filter((f) => /\.bin$/i.test(f) && fs.statSync(f).size >= 4 * 1024 * 1024);
+    // BIOS européen en premier (PAL, langues européennes), puis par nom
+    const eur = (f) => (/eur|pal/i.test(path.basename(f)) ? 0 : 1);
+    const bins = files.filter((f) => /\.bin$/i.test(f) && fs.statSync(f).size >= 4 * 1024 * 1024)
+      .sort((a, b) => eur(a) - eur(b) || path.basename(a).localeCompare(path.basename(b)));
     if (!bins.length) throw new Error('Aucun BIOS PS2 (fichier .bin de 4 Mo) dans ce choix');
     fs.mkdirSync(biosDir(), { recursive: true });
     for (const f of files) fs.copyFileSync(f, path.join(biosDir(), path.basename(f)));

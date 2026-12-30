@@ -148,7 +148,9 @@ function normalize(raw) {
   return { name: String(raw?.name || ''), games };
 }
 
-module.exports = function shop({ app, ipcMain, send, fromWin, getLibrary, saveLibrary, pickPath, drives, refreshShelf, discInfo, sgdbLookup }) {
+// accès aux dossiers Google Drive partagés, aussi pour le BIOS PS2 (main.js : lien réglé sur la console)
+module.exports.drive = { folderId, driveList, fileUrl };
+module.exports = Object.assign(function shop({ app, ipcMain, send, fromWin, getLibrary, saveLibrary, pickPath, drives, refreshShelf, discInfo, sgdbLookup }) {
   // listes de libretro (une par console et par type d'image), gardées 7 jours
   const lists = new Map();
   async function libretroList(sys, type) {
@@ -484,4 +486,4 @@ module.exports = function shop({ app, ipcMain, send, fromWin, getLibrary, saveLi
   // fermer Game Launcher pendant un téléchargement : on arrête proprement (le .part reste pour la reprise)
   app.on('before-quit', () => { for (const j of jobs.values()) j.abort(); });
   return { driveId, fileUrl, imageUrl, normalize, catalogFromFolder };
-};
+}, module.exports);
