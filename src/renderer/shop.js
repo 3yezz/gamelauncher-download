@@ -50,6 +50,7 @@ async function loadShop(force) {
 }
 function closeShop() {
   if (S.shop?.where) { S.shop.where = null; sfx.back(); renderShop(); return updateUI(); }
+  if (S.shop?.detail?.sec === 1) { S.shop.detail.sec = 0; sfx.back(); renderShop(); return updateUI(); }
   if (S.shop?.detail) { S.shop.detail = null; sfx.back(); renderShop('keep'); return updateUI(); }
   if (S.shop?.view && S.shop.view !== 'home') { S.shop.k = 'r:' + (['all', 'installed', 'downloads', 'search'].includes(S.shop.view) ? S.shop.view : 'cat:' + S.shop.view); S.shop.view = 'home'; sfx.back(); renderShop(); return updateUI(); }
   S.shop = null;
@@ -250,33 +251,66 @@ function shopMove(btn) {
   shopFocus();
 }
 function detailButtons(g) {
-  const st = g.state.phase;
-  if (st === 'download' || st === 'extract') return [{ id: 'cancel', label: 'Annuler', danger: true }];
+  const st = g.state.phase, pct = st === 'download' && g.state.total ? Math.floor((100 * g.state.got) / g.state.total) + ' %' : '';
   const b = [];
-  if (st === 'installed') b.push({ id: 'play', label: 'Jouer', primary: true });
-  else if (st === 'update') b.push({ id: 'install', label: 'Mettre à jour', primary: true }, { id: 'play', label: 'Jouer' });
-  else b.push({ id: 'install', label: 'Installer', primary: true });
-  if (st === 'installed' || st === 'update') b.push({ id: 'uninstall', label: 'Désinstaller', danger: true });
+  if (st === 'download' || st === 'extract') b.push({ id: 'cancel', label: 'Annuler', sub: st === 'extract' ? 'Installation…' : pct || 'Téléchargement…', danger: true });
+  else if (st === 'installed') b.push({ id: 'play', label: 'Jouer', sub: 'Installé', primary: true });
+  else if (st === 'update') b.push({ id: 'install', label: 'Mettre à jour', sub: 'v' + g.version, primary: true }, { id: 'play', label: 'Jouer', sub: 'Version installée' });
+  else b.push({ id: 'install', label: 'Installer', sub: g.size ? fmtSize(g.size) : 'Gratuit', primary: true });
+  if (st === 'installed' || st === 'update') b.push({ id: 'uninstall', label: 'Désinstaller', sub: 'Libérer de la place', danger: true });
+  b.push({ id: 'more', label: 'Voir plus', icon: 'list' });
   return b;
 }
+// fiche d'un jeu : vue d'ensemble (grande image, titre, boutons), puis « Détails » (cartes) plus bas
+const DETAIL_CARDS = ['about', 'desc', 'feat'];
 function renderDetail() {
   const sh = S.shop, g = shopGame(sh.detail.id);
   if (!g) { sh.detail = null; return renderShop(); }
-  const st = g.state;
+  const d = sh.detail, st = g.state;
   const buttons = detailButtons(g);
-  sh.detail.b = clamp(sh.detail.b || 0, 0, buttons.length - 1);
+  d.sec = d.sec || 0;
+  d.b = clamp(d.b || 0, 0, buttons.length - 1);
+  d.c = clamp(d.c || 0, 0, DETAIL_CARDS.length - 1);
   let prog = '';
   if (st.phase === 'download') {
     const pct = st.total ? (100 * st.got) / st.total : 0;
     prog = `<div class="sh-prog"><i style="width:${pct.toFixed(1)}%"></i></div><p class="sh-progtxt">${st.total ? Math.floor(pct) + ' % · ' : ''}${fmtSize(st.got)}${st.total ? ' / ' + fmtSize(st.total) : ''}${st.speed ? ' · ' + fmtSize(st.speed) + '/s' : ''}</p>`;
   } else if (st.phase === 'extract') prog = `<div class="sh-prog busy"><i></i></div><p class="sh-progtxt">${esc(I18N.t('Installation…'))}</p>`;
   else if (st.phase === 'error') prog = `<p class="sh-warn">${esc(I18N.t(st.error))}</p>`;
-  const meta = [g.category, g.developer, g.year, g.size && fmtSize(g.size), g.version && 'v' + g.version].filter(Boolean).map(esc).join(' · ');
-  $('#shop').innerHTML = `<div class="sh-detail" style="--img:url('${esc(g.banner)}')"><div class="sh-dshade"></div>
-    <div class="sh-dbody"><span class="sh-dcover" style="--img:url('${esc(g.cover)}')"></span>
-      <div class="sh-dtxt"><h2>${esc(g.name)}</h2><p class="sh-meta">${meta}</p>
-        <div class="sh-btns">${buttons.map((b, i) => `<button class="btn ${b.primary ? 'primary' : b.danger ? 'danger' : ''}${i === sh.detail.b ? ' foc' : ''}" data-sh="act" data-act="${b.id}">${esc(b.label)}</button>`).join('')}</div>
-        ${prog}${st.dir ? `<p class="sh-dir">${esc(st.dir)}</p>` : ''}<p class="sh-desc">${esc(g.description)}</p></div></div></div>`;
+  const meta = [g.developer, g.category, g.year].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('<i>•</i>');
+  const stateChip = { installed: ['check', 'Installé'], update: ['refresh', 'Mise à jour disponible'], download: ['download', 'Téléchargement…'], extract: ['install', 'Installation…'], error: ['close', 'Échec'] }[st.phase];
+  const chips = [
+    `<span class="dt-chip plat">${ico(platIcon(g.category))}<b>${esc(g.category)}</b></span>`,
+    stateChip && `<span class="dt-chip ${st.phase}">${ico(stateChip[0])}<b>${esc(I18N.t(stateChip[1]))}</b></span>`,
+    g.size && `<span class="dt-chip">${ico('folder')}<b>${esc(fmtSize(g.size))}</b></span>`,
+  ].filter(Boolean).join('');
+  const emu = { PS2: 'PCSX2 (intégré)', GBA: 'mGBA (intégré)', GameCube: 'Dolphin', Wii: 'Dolphin', 'Switch 2': 'Fritchii' }[g.category];
+  const row = (k, v, small) => (v ? `<div><b>${esc(I18N.t(k))}</b><span>${esc(v)}</span>${small ? `<small>${esc(small)}</small>` : ''}</div>` : '');
+  const card = (i, inner) => `<section class="dt-card${d.sec === 1 && d.c === i ? ' foc' : ''}" data-dt="${i}">${inner}</section>`;
+  const feats = [g.category === 'PC' ? 'Jeu PC' : 'Jeu ' + g.category, 'Manette', emu && 'Émulateur : ' + emu, st.phase === 'installed' && 'Sur l’étagère'].filter(Boolean);
+  $('#shop').innerHTML = `<div class="dt" style="--img:url('${esc(g.banner || g.cover)}')"><div class="dt-bg"></div>
+    <div class="dt-dots"><i class="${d.sec === 0 ? 'on' : ''}"></i><i class="${d.sec === 1 ? 'on' : ''}"></i></div>
+    <section class="dt-over">
+      <span class="dt-cover" style="--img:url('${esc(g.cover)}')"></span>
+      <h1>${esc(g.name)}</h1>
+      <p class="dt-meta">${meta}</p>
+      <div class="dt-chips">${chips}</div>
+      ${g.description ? `<p class="dt-desc">${esc(g.description)}</p>` : ''}
+      <div class="dt-btns">${buttons.map((b, i) => `<button class="dt-btn${b.primary ? ' primary' : ''}${b.danger ? ' danger' : ''}${b.icon ? ' ico' : ''}${d.sec === 0 && i === d.b ? ' foc' : ''}" data-sh="act" data-act="${b.id}">${b.icon ? ico(b.icon) : ''}<b>${esc(I18N.t(b.label))}</b>${b.sub ? `<small>${esc(I18N.t(b.sub))}</small>` : ''}</button>`).join('')}</div>
+      <div class="dt-prog">${prog}</div>
+      <nav class="dt-secs"><span class="${d.sec === 1 ? 'on' : ''}">${esc(I18N.t('Détails'))}</span></nav>
+    </section>
+    <section class="dt-details">
+      <h2>${esc(I18N.t('Détails'))}</h2>
+      <div class="dt-cards">
+        ${card(0, `<h3>${esc(I18N.t('À propos de'))}</h3><div class="dt-grid">${row('Plateforme', g.category)}${row('Développé par', g.developer)}${row('Année', g.year)}${row('Taille', g.size ? fmtSize(g.size) : '')}${row('Version', g.version && g.version !== '1' ? g.version : '')}${row('Installé dans', st.dir)}</div>`)}
+        ${card(1, `<h3>${esc(I18N.t('Description'))}</h3><p class="dt-full">${esc(g.description || I18N.t('Aucune description pour ce jeu.'))}</p>`)}
+        ${card(2, `<h3>${esc(I18N.t('Fonctionnalités'))}</h3><div class="dt-tags">${feats.map((f) => `<span>${esc(I18N.t(f))}</span>`).join('')}</div>`)}
+      </div>
+    </section></div>`;
+  const root = $('#shop .dt');
+  if (d.sec === 1) root.querySelector('.dt-details').scrollIntoView({ block: 'start' });
+  else root.scrollTop = 0;
 }
 // « Où installer ? » : dernier dossier, chaque disque (dossier Jeux), ou un autre dossier
 async function askWhere(id) {
@@ -320,6 +354,7 @@ async function chooseWhere(i) {
 async function shopAct(act) {
   const g = shopGame(S.shop.detail.id);
   if (!g) return;
+  if (act === 'more') { S.shop.detail.sec = 1; sfx.select(); renderShop(); return renderHints(); }
   if (act === 'install') return askWhere(g.id);
   if (act === 'cancel') return api.shopCancel(g.id);
   if (act === 'play') { const lg = libGameOf(g.id); if (lg) { closeShop(); closeShop(); return play(lg.id); } return toast('Jeu introuvable sur l’étagère', true); }
@@ -365,7 +400,11 @@ function shopOpenKey(k) {
 function shopActivate() {
   const sh = S.shop;
   if (sh.where) return chooseWhere(sh.where.i);
-  if (sh.detail) { const b = detailButtons(shopGame(sh.detail.id))[sh.detail.b]; return b && shopAct(b.id); }
+  if (sh.detail) {
+    if (sh.detail.sec === 1) return;
+    const b = detailButtons(shopGame(sh.detail.id))[sh.detail.b];
+    return b && shopAct(b.id);
+  }
   return shopOpenKey(sh.k);
 }
 function navShop(btn) {
@@ -375,9 +414,11 @@ function navShop(btn) {
     sfx.move(); return renderShop();
   }
   if (sh.detail) {
-    const n = detailButtons(shopGame(sh.detail.id)).length;
-    sh.detail.b = clamp(sh.detail.b + (btn === 'LEFT' ? -1 : btn === 'RIGHT' ? 1 : 0), 0, n - 1);
-    sfx.move(); return renderShop();
+    const d = sh.detail;
+    if (btn === 'DOWN' || btn === 'UP') d.sec = btn === 'DOWN' ? 1 : 0; // vue d'ensemble ↔ détails
+    else if (d.sec === 1) d.c = clamp(d.c + (btn === 'LEFT' ? -1 : 1), 0, DETAIL_CARDS.length - 1);
+    else d.b = clamp(d.b + (btn === 'LEFT' ? -1 : 1), 0, detailButtons(shopGame(d.id)).length - 1);
+    sfx.move(); renderShop(); return renderHints();
   }
   // grande tuile : gauche / droite font défiler les jeux mis en avant (à gauche, retour au rail quand on est au premier)
   if (sh.k === 'hero' && btn === 'LEFT' && sh.hero > 0) { sh.hero--; sfx.move(); return renderShop('keep'); }
@@ -387,7 +428,7 @@ function shopActions() {
   const sh = S.shop;
   if (sh.where) return [{ btn: 'A', label: 'Installer ici', act: () => chooseWhere(sh.where.i) }, { btn: 'B', label: 'Annuler', act: closeShop }];
   if (sh.detail) {
-    const g = shopGame(sh.detail.id), b = g && detailButtons(g)[sh.detail.b];
+    const g = shopGame(sh.detail.id), b = g && sh.detail.sec !== 1 && detailButtons(g)[sh.detail.b];
     return [b && { btn: 'A', label: b.label, act: shopActivate }, { btn: 'B', label: 'Retour', act: closeShop }].filter(Boolean);
   }
   return [
@@ -401,6 +442,8 @@ function shopActions() {
 document.addEventListener('click', (e) => {
   if (S.overlay !== 'shop' || !S.shop) return;
   const w = e.target.closest('#shop [data-sh]');
+  const dc = e.target.closest('#shop [data-dt]');
+  if (dc && S.shop.detail) { S.shop.detail.sec = 1; S.shop.detail.c = +dc.dataset.dt; return renderShop(); }
   if (w) { if (w.dataset.sh === 'where') return chooseWhere(+w.dataset.i); if (w.dataset.sh === 'act') return shopAct(w.dataset.act); }
   const b = e.target.closest('#shop [data-k]');
   if (!b) return;

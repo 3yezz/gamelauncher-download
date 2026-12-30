@@ -1083,7 +1083,24 @@
 "Aucun jeu de la boutique n’est installé.":["No store game is installed.","No hay ningún juego de la tienda instalado."],
 "Aucun téléchargement en cours.":["No downloads in progress.","No hay descargas en curso."],
 "Aucun jeu ne correspond à cette recherche.":["No game matches this search.","Ningún juego coincide con esta búsqueda."],
-"Aucun jeu.":["No games.","Ningún juego."]};
+"Aucun jeu.":["No games.","Ningún juego."],
+"Détails":["Details","Detalles"],
+"À propos de":["About","Acerca de"],
+"Description":["Description","Descripción"],
+"Fonctionnalités":["Features","Características"],
+"Développé par":["Developed by","Desarrollado por"],
+"Année":["Year","Año"],
+"Taille":["Size","Tamaño"],
+"Version":["Version","Versión"],
+"Installé dans":["Installed in","Instalado en"],
+"Voir plus":["See more","Ver más"],
+"Libérer de la place":["Free up space","Liberar espacio"],
+"Version installée":["Installed version","Versión instalada"],
+"Mise à jour disponible":["Update available","Actualización disponible"],
+"Téléchargement…":["Downloading…","Descargando…"],
+"Aucune description pour ce jeu.":["No description for this game.","No hay descripción para este juego."],
+"Sur l’étagère":["On the shelf","En la estantería"],
+"Jeu PC":["PC game","Juego de PC"]};
   const PATTERNS = [["Dernière session : {0}","Last session: {0}","Última sesión: {0}"],
 ["Ajouté le {0}","Added on {0}","Añadido el {0}"],
 ["Aucun jeu ne correspond à « {0} ».","No game matches “{0}”.","Ningún juego coincide con «{0}»."],
@@ -1218,7 +1235,9 @@
 ["Rechercher « {0} »","Search “{0}”","Buscar «{0}»"],
 ["PCSX2 {0}, logiciel libre ({1} Mo). Le BIOS et les sauvegardes d’un PCSX2 déjà présent sont repris","PCSX2 {0}, free software ({1} MB). The BIOS and saves of an existing PCSX2 are kept","PCSX2 {0}, software libre ({1} MB). Se conservan la BIOS y las partidas de un PCSX2 ya presente"],
 ["{0} BIOS importés","{0} BIOS files imported","{0} BIOS importadas"],
-["Jeux {0}","{0} games","Juegos de {0}"]];
+["Jeux {0}","{0} games","Juegos de {0}"],
+["Jeu {0}","{0} game","Juego de {0}"],
+["Émulateur : {0}","Emulator: {0}","Emulador: {0}"]];
   const SUPPORTED = ['fr', 'en', 'es'];
   const norm = (s) => s.replace(/[\u2019]/g, "'").replace(/\u00a0|\u202f/g, ' ').replace(/\s+/g, ' ').trim();
   function detect() {
