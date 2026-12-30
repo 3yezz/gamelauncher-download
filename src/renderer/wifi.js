@@ -55,6 +55,16 @@ async function wifiRefresh() {
   S.wifiLoading = true;
   if (onWifiPage()) renderMenu();
   try { S.wifi = await api.wifiStatus(); } catch (e) { S.wifi = { error: cleanErr(e), networks: [] }; }
+  // console : localisation du compte refusée par Windows (réglage de confidentialité des nouveaux comptes) : autorisée
+  // d'office une fois par session, sans attendre le bouton (celle du PC, si un administrateur l'a bloquée, reste au bouton)
+  if ((S.consoleMode || S.wifiSetup) && !S.wifiAutoLoc && S.wifi?.adapter && S.wifi.access && S.wifi.access !== 'Allowed') {
+    S.wifiAutoLoc = true;
+    try {
+      const r = await api.wifiLocation(false);
+      S.wifiMachineDeny = r.machine === 'Deny';
+      S.wifi = await api.wifiStatus();
+    } catch {}
+  }
   S.wifiLoading = false;
   if (onWifiPage()) renderMenu();
 }
