@@ -1,4 +1,7 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, crashReporter } = require('electron');
+// plantages internes : rapports gardés sur le PC (userData\Crashpad\reports) ; sur une console, la tâche système les
+// envoie (rapport-plantages.ps1 de Boot Selector). Rien n'est envoyé ailleurs.
+crashReporter.start({ uploadToServer: false });
 const path = require('path');
 const fs = require('fs');
 const { spawn, execFile } = require('child_process');
