@@ -43,7 +43,7 @@ async function loadShop(force) {
   renderShop();
   try {
     const r = await api.shopGet(force);
-    Object.assign(sh, { games: r.games, error: r.error, url: r.url, name: r.name, offline: r.offline });
+    Object.assign(sh, { games: r.games, error: r.error, url: r.url, name: r.name, offline: r.offline, access: r.access, server: r.server });
   } catch (e) { sh.error = cleanErr(e); }
   sh.loading = false;
   if (S.shop === sh) { renderShop(); renderHints(); }
@@ -182,7 +182,14 @@ function renderShop(soft) {
   }
   const status = sh.loading ? 'Chargement du catalogue…' : sh.offline ? 'Hors ligne : dernier catalogue connu' : '';
   let body;
-  if (!sh.url && !sh.loading) {
+  if (sh.access && !sh.loading) {
+    // serveur de la boutique : cette installation n'est pas (encore) autorisée
+    const refused = sh.access.status === 'refuse';
+    body = `<div class="sh-empty"><i>${ico(refused ? 'close' : 'download')}</i><h2>${esc(I18N.t(refused ? 'Accès à la boutique refusé' : 'Accès à la boutique en attente'))}</h2>
+      <p>${esc(I18N.t(refused ? 'Le propriétaire de la boutique a refusé cette installation.' : 'Donne ce code au propriétaire de la boutique pour qu’il autorise cette installation :'))}</p>
+      <p class="sh-code">${esc(sh.access.id)}</p>
+      <button class="btn primary" data-k="recheck">${glyph('A')} ${esc(I18N.t('Vérifier de nouveau'))}</button></div>`;
+  } else if (!sh.url && !sh.loading) {
     body = `<div class="sh-empty"><i>${ico('download')}</i><h2>Aucun catalogue</h2>
       <p>Ajoute le lien de partage Google Drive du dossier de tes jeux (ou de ton fichier catalog.json), partagé à « Tous les utilisateurs disposant du lien ».</p>
       <button class="btn primary" data-k="url">${glyph('A')} Ajouter le lien du catalogue</button></div>`;
@@ -388,11 +395,34 @@ async function askShopUrl() {
   updateUI();
 }
 
+// serveur de la boutique (vide : catalogue d'un dossier Google Drive ou d'un fichier JSON)
+async function askShopServer() {
+  const url = await askConfirm('Serveur de la boutique', 'Adresse du serveur qui autorise cette installation et donne le catalogue. Laisse vide pour utiliser un dossier Google Drive à la place.', 'Enregistrer',
+    { input: { value: S.settings.shopServer ?? 'https://e-d.cloud/', placeholder: 'https://e-d.cloud/' } });
+  if (S.shop) S.overlay = 'shop';
+  if (url === false || url == null) return updateUI();
+  try {
+    const r = await api.shopSetServer(url);
+    S.settings = { ...S.settings, shopServer: String(url).trim() };
+    if (S.shop) { Object.assign(S.shop, { games: r.games, error: r.error, url: r.url, name: r.name, offline: r.offline, access: r.access, server: r.server, r: 0, c: 0 }); renderShop(); }
+    toast(r.access ? I18N.t('Accès à la boutique en attente') : r.error || `${r.games.length} jeu(x) dans le catalogue`, !!(r.error || r.access));
+  } catch (e) { toast(cleanErr(e), true); }
+  updateUI();
+}
+// code de cette installation (à donner au propriétaire de la boutique) : copié dans le presse-papiers
+async function showShopCode() {
+  const a = await api.shopAccess();
+  try { await navigator.clipboard.writeText(a.id); } catch {}
+  const st = { autorise: 'autorisée', attente: 'en attente d’autorisation', refuse: 'refusée' }[a.status] || 'pas encore vue par le serveur';
+  toast(`${a.id} : ${I18N.t(st)} (${I18N.t('copié')})`, false, 8000);
+}
+
 // ---------- commandes ----------
 function shopOpenKey(k) {
   const sh = S.shop;
   if (!k) return;
-  if (k === 'url' || k === 'r:link') return askShopUrl();
+  if (k === 'url' || k === 'r:link') return sh.server ? askShopServer() : askShopUrl();
+  if (k === 'recheck') return loadShop(true);
   if (k === 'r:exit') { Object.assign(sh, { where: null, detail: null, view: 'home' }); return closeShop(); } // sortir de la boutique
   if (k.startsWith('r:')) { const v = k.slice(2); return shopView(v.startsWith('cat:') ? v.slice(4) : v); }
   if (k === 'search') return shopSearch();

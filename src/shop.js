@@ -1,14 +1,20 @@
-// Boutique : catalogue de jeux à télécharger, publié sur Google Drive (ou n'importe quel serveur HTTPS).
-// Le catalogue est un fichier JSON (voir docs/boutique.md) ; chaque jeu est une archive .zip ou .7z
-// téléchargée (avec reprise), décompressée dans le dossier choisi à l'installation, puis ajoutée à l'étagère.
+// Boutique : catalogue de jeux à télécharger. Par défaut, il vient du serveur de la boutique (https://e-d.cloud/) :
+// chaque installation de Game Launcher a son propre code (GL-XXXX-XXXX) que le propriétaire autorise sur le serveur ;
+// le serveur donne alors le catalogue, puis pour chaque fichier un lien Google Drive temporaire (le téléchargement
+// ne passe pas par lui). Sans serveur réglé : dossier Google Drive partagé ou fichier JSON (voir docs/boutique.md).
+// Chaque jeu est une archive .zip ou .7z (ou des fichiers de jeu), téléchargée avec reprise, décompressée dans le
+// dossier choisi à l'installation, puis ajoutée à l'étagère.
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 
 const MARK = '.game-launcher-shop.json';
 // boutique par défaut (dossier Drive des jeux de Game Launcher) ; un autre lien se règle dans les Paramètres
-const DEFAULT_SHOP = 'https://drive.google.com/drive/folders/1I_RWMqQ0Ii19mmfRYA063VMNk_R472iU'; // dans le dossier du jeu : identifie une installation de la boutique
+const DEFAULT_SHOP = 'https://drive.google.com/drive/folders/1I_RWMqQ0Ii19mmfRYA063VMNk_R472iU';
+// serveur de la boutique par défaut (accès par installation autorisée) ; vide dans les Paramètres = dossier Drive ci-dessus
+const DEFAULT_SERVER = 'https://e-d.cloud/';
 
 // ---------- Google Drive ----------
 // lien de partage (…/file/d/ID/view, …?id=ID) ou identifiant seul → identifiant
@@ -251,13 +257,57 @@ module.exports = Object.assign(function shop({ app, ipcMain, send, fromWin, getL
     saveLibrary(lib);
   }
 
+  // ---------- serveur de la boutique ----------
+  const serverUrl = () => { const v = settings().shopServer ?? DEFAULT_SERVER; return v ? (v.endsWith('/') ? v : v + '/') : ''; };
+  // code de l'installation : un par PC (dossier Public de Windows, commun à tous les profils de la console), sinon
+  // par utilisateur. GL-XXXX-XXXX est montré pour être autorisé sur le serveur ; la clé secrète ne quitte que vers lui.
+  let ident = null;
+  function identity() {
+    if (ident) return ident;
+    const files = [process.platform === 'win32' ? path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'Game Launcher', 'installation.json') : null,
+      path.join(app.getPath('userData'), 'installation.json')].filter(Boolean);
+    for (const f of files) {
+      try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); if (/^GL-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(j.id) && /^[a-f0-9]{64}$/.test(j.secret)) return (ident = j); } catch {}
+    }
+    const abc = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', pick = () => Array.from(crypto.randomBytes(4), (b) => abc[b % 32]).join('');
+    const j = { id: `GL-${pick()}-${pick()}`, secret: crypto.randomBytes(32).toString('hex'), created: new Date().toISOString() };
+    for (const f of files) {
+      try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(j, null, 2), { flag: 'wx' }); return (ident = j); }
+      catch (e) { if (e.code === 'EEXIST') { try { const k = JSON.parse(fs.readFileSync(f, 'utf8')); if (k.id && k.secret) return (ident = k); } catch {} } }
+    }
+    return (ident = j); // aucun dossier modifiable : code valable jusqu'à la fermeture
+  }
+  class AccessError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+  async function serverCall(r, body = {}) {
+    const me = identity();
+    const res = await fetch(serverUrl() + '?api=' + r, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(30000),
+      body: JSON.stringify({ id: me.id, secret: me.secret, name: os.hostname(), os: `${process.platform} ${os.release()}`, version: app.getVersion(), ...body }),
+    });
+    let j = null;
+    try { j = await res.json(); } catch { throw new Error(`le serveur de la boutique a répondu ${res.status}`); }
+    if (j?.status && j.status !== 'autorise') throw new AccessError(j.status, j.error || 'accès refusé');
+    if (!res.ok) throw new Error(j?.error || `le serveur de la boutique a répondu ${res.status}`);
+    return j;
+  }
+  const access = { status: null };
+
   async function loadCatalog(force) {
-    const url = settings().shopUrl ?? DEFAULT_SHOP;
+    const server = serverUrl();
+    const url = server || (settings().shopUrl ?? DEFAULT_SHOP);
     if (!url) return { games: [], error: null, url: '' };
-    if (catalog && !force) return catalog;
+    if (catalog && !force && !catalog.access) return catalog; // accès en attente : on redemande à chaque ouverture
     try {
       let raw;
-      if (folderId(url)) raw = await catalogFromFolder(folderId(url)); // lien d'un dossier Drive
+      if (server) {
+        try { raw = await serverCall('catalogue'); access.status = 'autorise'; }
+        catch (e) {
+          if (!(e instanceof AccessError)) throw e;
+          access.status = e.status;
+          catalog = { games: [], name: '', url, error: null, access: { status: e.status, id: identity().id } };
+          return catalog;
+        }
+      } else if (folderId(url)) raw = await catalogFromFolder(folderId(url)); // lien d'un dossier Drive
       else {
         const r = await fetch(fileUrl(url), { signal: AbortSignal.timeout(30000) });
         if (!r.ok) throw new Error(`le serveur a répondu ${r.status}`);
@@ -285,7 +335,8 @@ module.exports = Object.assign(function shop({ app, ipcMain, send, fromWin, getL
     if (inst && fs.existsSync(inst.exePath || '')) return { phase: inst.version !== g.version ? 'update' : 'installed', dir: inst.dir };
     return { phase: 'none' };
   }
-  const view = (c) => ({ name: c.name, url: c.url, error: c.error, offline: c.offline, games: c.games.map((g) => ({ ...g, state: stateOf(g) })) });
+  const view = (c) => ({ name: c.name, url: c.url, error: c.error, offline: c.offline, access: c.access || null, server: !!serverUrl(),
+    games: c.games.map((g) => ({ ...g, state: stateOf(g) })) });
 
   function progress(id, state) {
     const job = jobs.get(id);
@@ -294,10 +345,12 @@ module.exports = Object.assign(function shop({ app, ipcMain, send, fromWin, getL
   }
 
   // ---------- téléchargement (reprise si un .part existe déjà) ----------
-  async function download(url, dest, id, signal, step = '') {
+  // src : adresse, ou fonction qui donne { url, headers } (serveur de la boutique : lien temporaire redemandé à chaque reprise)
+  async function download(src, dest, id, signal, step = '') {
     const part = dest + '.part';
     let got = fs.existsSync(part) ? fs.statSync(part).size : 0;
-    const res = await fetch(url, { headers: got ? { Range: `bytes=${got}-` } : {}, signal });
+    const { url, headers = {} } = typeof src === 'function' ? await src() : { url: src };
+    const res = await fetch(url, { headers: got ? { ...headers, Range: `bytes=${got}-` } : headers, signal });
     if (res.status === 416) { fs.renameSync(part, dest); return null; } // déjà complet
     if (!res.ok) throw new Error(`téléchargement refusé (${res.status})`);
     if (/text\/html/i.test(res.headers.get('content-type') || '')) {
@@ -448,7 +501,10 @@ module.exports = Object.assign(function shop({ app, ipcMain, send, fromWin, getL
     const dir = old?.dir && fs.existsSync(old.dir) ? old.dir : g.platform === 'pc' ? path.join(base, folderName(g.name)) : path.join(base, folderName(g.category), folderName(g.name));
     (async () => {
       try {
-        const parts = g.files?.length ? g.files.map((f) => ({ url: fileUrl(f.id), name: f.name })) : [{ url: fileUrl(g.file), name: null }];
+        const fromServer = !!serverUrl();
+        const link = (file) => async () => { const j = await serverCall('lien', { file }); return { url: j.url, headers: j.headers || {} }; };
+        const parts = g.files?.length ? g.files.map((f) => ({ url: fromServer ? link(f.id) : fileUrl(f.id), name: f.name }))
+          : [{ url: fromServer ? link(g.file) : fileUrl(g.file), name: null }];
         fs.mkdirSync(dir, { recursive: true });
         const archives = [];
         for (let n = 0; n < parts.length; n++) {
@@ -515,6 +571,23 @@ module.exports = Object.assign(function shop({ app, ipcMain, send, fromWin, getL
     saveLibrary(lib);
     catalog = null;
     return view(await loadCatalog(true));
+  });
+  ipcMain.handle('shop:setServer', async (event, url) => {
+    if (!fromWin(event)) return null;
+    let v = String(url ?? '').trim();
+    if (v && !/^https:\/\/[^\s/]+/i.test(v)) throw new Error('Adresse du serveur : https://… attendu');
+    const lib = getLibrary();
+    lib.settings = { ...lib.settings, shopServer: v };
+    saveLibrary(lib);
+    catalog = null;
+    return view(await loadCatalog(true));
+  });
+  // code de cette installation et état de son accès au serveur
+  ipcMain.handle('shop:access', async (event) => {
+    if (!fromWin(event)) return null;
+    const server = serverUrl();
+    if (server && access.status === null) { try { await loadCatalog(false); } catch {} }
+    return { server, id: identity().id, status: server ? access.status : null };
   });
   // où installer : disques avec leur place libre, et le dernier dossier choisi
   ipcMain.handle('shop:places', (event) => (fromWin(event) ? { drives: drives(), last: settings().shopDir || '' } : null));

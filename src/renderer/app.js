@@ -1321,7 +1321,9 @@ function settingsCatItems(cat) {
     ],
     shop: [
       { icon: 'download', label: 'Ouvrir la boutique', desc: 'Jeux à télécharger et installer', arrow: true, act: () => { closeMenu(); openShop(); } },
-      { icon: 'link', label: 'Lien du catalogue', desc: st.shopUrl || 'Lien de partage Google Drive du dossier des jeux (ou du fichier catalog.json)', ok: st.shopUrl !== '', value: st.shopUrl ? 'Enregistré' : st.shopUrl === '' ? 'À saisir' : 'Par défaut', act: askShopUrl, again: true },
+      { icon: 'globe', label: 'Serveur de la boutique', desc: (st.shopServer ?? 'https://e-d.cloud/') || 'Aucun : catalogue d’un dossier Google Drive', ok: true, value: (st.shopServer ?? 'x') ? 'Activé' : 'Désactivé', act: askShopServer, again: true },
+      (st.shopServer ?? 'x') && { icon: 'check', label: 'Code de cette installation', desc: 'À donner au propriétaire de la boutique pour qu’il l’autorise (copié en le choisissant)', arrow: true, act: showShopCode, keep: true },
+      !(st.shopServer ?? 'x') && { icon: 'link', label: 'Lien du catalogue', desc: st.shopUrl || 'Lien de partage Google Drive du dossier des jeux (ou du fichier catalog.json)', ok: st.shopUrl !== '', value: st.shopUrl ? 'Enregistré' : st.shopUrl === '' ? 'À saisir' : 'Par défaut', act: askShopUrl, again: true },
     ],
     keys: [
       { label: 'Clé API Steam', desc: 'Pour voir vos jeux Steam non installés', ok: !!st.steamApiKey, value: st.steamApiKey ? 'Enregistrée' : 'À saisir', act: askSteamKey, again: true },

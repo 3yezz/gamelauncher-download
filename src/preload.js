@@ -102,6 +102,8 @@ contextBridge.exposeInMainWorld('launcher', {
   setLanguage: (code) => ipcRenderer.invoke('lang:set', code),
   shopGet: (force) => ipcRenderer.invoke('shop:get', force),
   shopSetUrl: (url) => ipcRenderer.invoke('shop:setUrl', url),
+  shopSetServer: (url) => ipcRenderer.invoke('shop:setServer', url),
+  shopAccess: () => ipcRenderer.invoke('shop:access'),
   shopPlaces: () => ipcRenderer.invoke('shop:places'),
   shopPickDir: () => ipcRenderer.invoke('shop:pickDir'),
   shopInstall: (id, dir) => ipcRenderer.invoke('shop:install', id, dir),
