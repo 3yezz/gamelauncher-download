@@ -1207,6 +1207,26 @@ function ensurePortable(emu) {
   try { fs.writeFileSync(path.join(dir, files[0]), ''); } catch {}
 }
 
+// Dossier des données de Dolphin (config, NAND Wii, sauvegardes) : celui de Dolphin portable (User) s'il est
+// modifiable par ce compte ; sinon (console : Dolphin partagé dans C:\Console\emulators sans droit d'écriture pour ce
+// profil), un dossier propre au profil, qui reprend la config du dossier partagé (langue, manettes) à sa création.
+// Sans ça, Dolphin affiche « Impossible d'écrire BT.DINF vers SYSCONF » et « SetupWiiMemory » au lancement d'un jeu Wii.
+function dolphinUser() {
+  const shared = path.join(path.dirname(retroExe('dolphin')), 'User');
+  if (isMac) return { dir: shared, own: false };
+  try {
+    fs.mkdirSync(path.join(shared, 'Wii'), { recursive: true });
+    const probe = path.join(shared, 'Wii', `.gl-${process.pid}`);
+    fs.writeFileSync(probe, ''); fs.rmSync(probe, { force: true });
+    return { dir: shared, own: false };
+  } catch {}
+  const own = path.join(app.getPath('userData'), 'dolphin-user');
+  if (!fs.existsSync(own)) {
+    try { fs.mkdirSync(own, { recursive: true }); if (fs.existsSync(path.join(shared, 'Config'))) fs.cpSync(path.join(shared, 'Config'), path.join(own, 'Config'), { recursive: true }); } catch (e) { console.error('Dolphin :', e.message); }
+  }
+  return { dir: own, own: true };
+}
+
 // Dossiers de jeux : dossier de l'émulateur, ses sous-dossiers ROMS/Roms/Games, et (Dolphin) ceux de sa config
 function retroDirs(emu) {
   const base = isMac ? path.join(app.getPath('home'), 'Games', {gba:'GBA', dolphin:'Dolphin', ps2:'PS2'}[emu]) : path.dirname(retroExe(emu));
@@ -1217,7 +1237,7 @@ function retroDirs(emu) {
     }
   } catch {}
   if (emu === 'dolphin') {
-    for (const ini of [path.join(app.getPath('appData'), 'Dolphin', 'Config', 'Dolphin.ini'), path.join(base, 'User', 'Config', 'Dolphin.ini'), path.join(app.getPath('documents'), 'Dolphin Emulator', 'Config', 'Dolphin.ini'), path.join(app.getPath('appData'), 'Dolphin Emulator', 'Config', 'Dolphin.ini')]) {
+    for (const ini of [path.join(app.getPath('appData'), 'Dolphin', 'Config', 'Dolphin.ini'), path.join(base, 'User', 'Config', 'Dolphin.ini'), path.join(app.getPath('userData'), 'dolphin-user', 'Config', 'Dolphin.ini'), path.join(app.getPath('documents'), 'Dolphin Emulator', 'Config', 'Dolphin.ini'), path.join(app.getPath('appData'), 'Dolphin Emulator', 'Config', 'Dolphin.ini')]) {
       try {
         for (const m of fs.readFileSync(ini, 'utf8').matchAll(/^ISOPath\d+\s*=\s*(.+)$/gm)) dirs.add(path.normalize(m[1].trim()));
       } catch {}
@@ -1669,7 +1689,8 @@ async function launchGame(id) {
     const full = library.settings?.retroFullscreen !== false;
     // PS2 intégré : configuration écrite par Game Launcher (manette, langue de Game Launcher, plein écran), sans interface
     if (builtinPs2) ps2Emu.prepare({ lang: library.settings?.lang || app.getLocale().slice(0, 2), fullscreen: full });
-    const child = trackProcess(g, retroExe(emu), [...userArgs, ...(builtinPs2 ? ps2Emu.args(full, g.romPath) : EMUS[emu].args(full, g.romPath))]);
+    const dolUser = emu === 'dolphin' && !isMac ? dolphinUser() : null;
+    const child = trackProcess(g, retroExe(emu), [...userArgs, ...(dolUser?.own ? ['-u', dolUser.dir] : []), ...(builtinPs2 ? ps2Emu.args(full, g.romPath) : EMUS[emu].args(full, g.romPath))]);
     if (!isMac && full && emu === 'gba' && child.pid) vbaFullscreen(child.pid);
   } else if (g.source === 'xbox') {
     if (isMac) { await openXboxStore(g); return g; }
@@ -2312,7 +2333,7 @@ function iniSet(file, sec, key, val) {
 }
 // Langue de la Wii émulée : entrée « IPL.LNG » (1 octet) du fichier SYSCONF de la NAND (0 japonais, 1 anglais, 3 français)
 function setWiiLanguage(lng) {
-  const f = path.join(path.dirname(retroExe('dolphin')), 'User', 'Wii', 'shared2', 'sys', 'SYSCONF');
+  const f = path.join(dolphinUser().dir, 'Wii', 'shared2', 'sys', 'SYSCONF');
   if (!fs.existsSync(f)) return;
   const b = fs.readFileSync(f);
   const i = b.indexOf('IPL.LNG');
@@ -2326,7 +2347,7 @@ function applyEmuLanguage(emu, fr) {
     if (!fs.existsSync(retroExe('dolphin'))) return;
     ensurePortable('dolphin');
     if (isRunning(retroExe('dolphin'))) throw new Error('Fermez Dolphin pour changer sa langue.');
-    const ini = path.join(path.dirname(retroExe('dolphin')), 'User', 'Config', 'Dolphin.ini');
+    const ini = path.join(dolphinUser().dir, 'Config', 'Dolphin.ini');
     iniSet(ini, 'Interface', 'LanguageCode', fr ? 'fr' : '');
     iniSet(ini, 'Core', 'SelectedLanguage', fr ? 2 : 0); // GameCube : 0 anglais, 2 français
     setWiiLanguage(fr ? 3 : 1);
@@ -2342,7 +2363,7 @@ function detectedLangs() {
   if (isMac) return {};
   const read = (f, sec, key) => { try { return INI.getValues(INI.readIni(f), sec, key)[0]; } catch { return undefined; } };
   return {
-    dolphinFr: read(path.join(path.dirname(retroExe('dolphin')), 'User', 'Config', 'Dolphin.ini'), 'Interface', 'LanguageCode') === 'fr',
+    dolphinFr: read(path.join(dolphinUser().dir, 'Config', 'Dolphin.ini'), 'Interface', 'LanguageCode') === 'fr',
     ps2Fr: read(path.join(path.dirname(retroExe('ps2')), 'inis', 'PCSX2.ini'), 'UI', 'Language') === 'fr-FR',
   };
 }
