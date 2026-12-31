@@ -2233,7 +2233,9 @@ protocol.registerSchemesAsPrivileged([
   // lecteur GBA intégré (gba.js) : page isolée (threads de mGBA), ses workers et son WebAssembly
   { scheme: 'gbaplay', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
-const wallpaper = require('./wallpaper')({ settings: () => library.settings || {}, steamLibs });
+// fonds Wallpaper Engine copiés sur la console (C:\Console\wallpapers, à côté du dossier de Game Launcher)
+const wallpaper = require('./wallpaper')({ settings: () => library.settings || {}, steamLibs,
+  extraRoots: () => (process.platform === 'win32' ? [path.resolve(path.dirname(process.execPath), '..', 'wallpapers')] : []) });
 function useWallpaper(w) {
   library.settings = { ...library.settings, wallpaper: w };
   saveLibrary(library);
@@ -2621,6 +2623,9 @@ ipcMain.handle('window:isFullscreen', () => win.isFullScreen());
 // Mode console : Game Launcher est lancé par la console (Boot Selector) qui remplace le bureau de Windows.
 // Le bouton plein écran devient le menu Alimentation ; l'action choisie est rendue à la console par le code de sortie.
 const consoleMode = process.argv.includes('--console');
+// --console --parametres : bureau de la console, seulement les paramètres (réglages de la console) dans une fenêtre,
+// fermée avec eux ; sans mise à jour ni actions d'alimentation (le lanceur de la console n'est pas ouvert)
+const settingsOnly = consoleMode && process.argv.includes('--parametres');
 browser.setConsoleMode(consoleMode); // navigateur en plein écran sur la console, en fenêtre sur le bureau
 // étape Wi-Fi de l'installation de la console (setup.ps1) : seulement la page Paramètres › Wi-Fi, devant tout, puis on quitte
 const wifiSetup = process.argv.includes('--wifi-setup');
@@ -2630,8 +2635,9 @@ let consoleExit = 0;
 let closeAllowed = false;
 app.on('before-quit', () => { closeAllowed = true; });
 ipcMain.handle('console:mode', () => consoleMode);
+ipcMain.handle('console:settingsOnly', () => settingsOnly);
 ipcMain.handle('console:power', (event, what) => {
-  if (!consoleMode || event.sender !== win?.webContents || !CONSOLE_EXIT[what]) return;
+  if (!consoleMode || settingsOnly || event.sender !== win?.webContents || !CONSOLE_EXIT[what]) return;
   consoleExit = CONSOLE_EXIT[what];
   app.quit();
 });
@@ -2647,7 +2653,7 @@ const browserArg = process.argv.includes('--navigateur');
 const browserOnly = ((!!startUrl && !cloudLinkFrom(startUrl)) || browserArg) && !consoleMode;
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
-else if (browserOnly) app.releaseSingleInstanceLock(); // le lanceur pourra s'ouvrir normalement pendant ce temps
+else if (browserOnly || settingsOnly) app.releaseSingleInstanceLock(); // le lanceur pourra s'ouvrir normalement pendant ce temps
 app.on('second-instance', (_e, argv) => {
   const url = browser.urlFrom(argv);
   const cloud = url && cloudLinkFrom(url);
@@ -2666,19 +2672,22 @@ ipcMain.handle('sys:hasBattery', () => new Promise((res) => {
 
 // ---------- Fenêtre ----------
 function createWindow() {
+  // paramètres seuls (bureau de la console) : fenêtre à la taille de l'écran, plus petite que lui (pas prise pour un
+  // plein écran, qui cache la barre des tâches de la console)
+  const wa = require('electron').screen.getPrimaryDisplay().workAreaSize;
+  const size = settingsOnly ? { width: Math.min(1280, Math.round(wa.width * 0.85)), height: Math.min(860, Math.round(wa.height * 0.85)), minWidth: 640, minHeight: 480 }
+    : { width: 1280, height: 800, minWidth: 960, minHeight: 600 };
   win = new BrowserWindow({
     icon: path.join(__dirname, 'renderer', 'icons', 'app.png'),
-    width: 1280,
-    height: 800,
-    minWidth: 960,
-    minHeight: 600,
+    ...size,
+    center: true,
     backgroundColor: '#0b0d12',
     titleBarStyle: 'hidden',
     titleBarOverlay: isMac ? false : { color: '#00000000', symbolColor: '#e6e8ee', height: 40 },
     show: false,
     // créée directement en plein écran (console, ou réglage plein écran) : pas de petite fenêtre qui s'ouvre
     // puis s'agrandit au démarrage
-    fullscreen: !isMac && (consoleMode || wifiSetup || !!library.settings?.fullscreen),
+    fullscreen: !isMac && !settingsOnly && (consoleMode || wifiSetup || !!library.settings?.fullscreen),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -2699,7 +2708,7 @@ function createWindow() {
   win.once('ready-to-show', () => {
     if (wifiSetup) win.setAlwaysOnTop(true, 'screen-saver'); // devant l'écran d'installation de la console
     win.show();
-    if (library.settings?.fullscreen) win.setFullScreen(true);
+    if (library.settings?.fullscreen && !settingsOnly) win.setFullScreen(true);
     if (win.isFullScreen()) send('window:fullscreen', true); // déjà plein écran à la création : pas d'évènement
   });
   const onFs = (on) => {
@@ -2709,7 +2718,7 @@ function createWindow() {
   };
   // console : Alt+F4 ne ferme pas le lanceur (c'est l'écran du système) ; on en sort seulement par ses menus
   // (Profils, Redémarrer, Éteindre, Bureau), une mise à jour ou l'arrêt de Windows
-  if (consoleMode && !wifiSetup) {
+  if (consoleMode && !wifiSetup && !settingsOnly) {
     win.webContents.on('before-input-event', (event, input) => {
       if (input.type === 'keyDown' && input.alt && input.key === 'F4') event.preventDefault();
     });
@@ -2717,7 +2726,7 @@ function createWindow() {
   }
   // fermer le lanceur ferme aussi les jeux en streaming et leurs petites fenêtres (connexion…)
   win.on('close', (e) => {
-    if (consoleMode && !wifiSetup && !closeAllowed) { e.preventDefault(); return; }
+    if (consoleMode && !wifiSetup && !settingsOnly && !closeAllowed) { e.preventDefault(); return; }
     for (const [key, { cw }] of cloudWins) if (!cw.isDestroyed()) rememberStream(key, cw);
     if (cloudWins.size) saveLibrary(library);
   });
@@ -2762,6 +2771,7 @@ app.whenReady().then(() => {
     console.error('Switch 2 :', e);
   }
   createWindow();
+  if (settingsOnly) return;
   checkUpdates();
   updateConsoleCard(); // gamertag ou image du joueur changés depuis la dernière fois
   // lien Cloud Gaming passé en argument : ouvert dans la fenêtre Cloud une fois le lanceur affiché

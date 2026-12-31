@@ -1260,13 +1260,14 @@ function settingsCatItems(cat) {
     lang: Object.entries(LANGS).map(([code, name]) => ({ label: name, desc: S.consoleMode ? 'Game Launcher et Windows (Windows : à la prochaine ouverture du profil)' : 'Langue de Game Launcher', toggle: I18N.lang === code, act: () => setLanguage(code), keep: true })),
     general: [
       ...launcherItems(),
-      { section: 'Mise à jour' },
-      updateItem(),
+      // fenêtre des paramètres du bureau de la console : pas de mise à jour (faite par le lanceur de la console)
+      !S.settingsOnly && { section: 'Mise à jour' },
+      !S.settingsOnly && updateItem(),
       { section: 'Affichage' },
       !S.consoleMode && { label: 'Plein écran', desc: 'Raccourci : F11', toggle: document.body.classList.contains('fullscreen'), act: toggleFullscreen, keep: true },
       !S.consoleMode && !api.isMac && { label: 'Navigateur par défaut', desc: 'Ouvrir les liens web dans Game Launcher (réglage Windows)', act: () => api.browserDefault() },
       { label: 'Réduire le lanceur pendant le jeu', desc: 'Le lanceur se met de côté quand un jeu démarre', toggle: st.minimizeOnLaunch !== false, act: toggleMinimize, keep: true },
-      ...(S.consoleMode ? [{ section: 'Console' }, ...powerItems()] : [{ section: 'Fermer' }, { icon: 'power', label: 'Quitter Game Launcher', act: () => window.close() }]),
+      ...(S.consoleMode && !S.settingsOnly ? [{ section: 'Console' }, ...powerItems()] : [{ section: 'Fermer' }, { icon: 'power', label: S.settingsOnly ? 'Fermer les paramètres' : 'Quitter Game Launcher', act: () => window.close() }]),
     ],
     library: [
       ...libraryItems(),
@@ -1394,6 +1395,7 @@ function openMenu(page) {
 }
 function closeMenu() {
   if (S.wifiSetup) return;
+  if (S.settingsOnly) return window.close(); // fenêtre des paramètres (bureau de la console) : fermée avec eux
   S.overlay = S.cons ? 'consoles' : null;
   const m = $('#menu');
   m.classList.remove('on');
@@ -1727,7 +1729,7 @@ async function setLanguage(code) {
   try { localStorage.setItem('console-lang', code); } catch {}
   try { await api.setLanguage(code); } catch (e) { console.error('Langue :', e); }
   // Windows ne change de langue qu'à l'ouverture de la session (et celle d'un profil reste ouverte en arrière-plan)
-  if (S.consoleMode && await askConfirm('Langue de Windows', 'Windows passera dans la nouvelle langue à la prochaine ouverture de la session. La fermer et la rouvrir maintenant ?', 'Rouvrir la session')) return api.consolePower('relog');
+  if (S.consoleMode && !S.settingsOnly && await askConfirm('Langue de Windows', 'Windows passera dans la nouvelle langue à la prochaine ouverture de la session. La fermer et la rouvrir maintenant ?', 'Rouvrir la session')) return api.consolePower('relog');
   location.reload();
 }
 async function cycleCloudMode() {
@@ -2780,6 +2782,8 @@ api.onStatus(({ id, running, playtime, error }) => {
   S.store = await api.storeList();
   refreshStore(false); // en arrière-plan, une fois par jour
   S.consoleMode = await api.consoleMode();
+  S.settingsOnly = await api.settingsOnly();
+  if (S.settingsOnly) { document.body.classList.add('settings-only'); openMenu('set:general'); }
   setFullscreenUI(await api.isFullscreen());
   renderTabs();
   rebuildList();

@@ -30,8 +30,9 @@ for(const n of ['play','volumechange'])document.addEventListener(n,(e)=>{if(!e.t
 const c=AudioNode.prototype.connect,mute=new WeakMap();AudioNode.prototype.connect=function(d,...a){if(d instanceof AudioDestinationNode){let g=mute.get(d);if(!g){g=d.context.createGain();g.gain.value=0;mute.set(d,g);c.call(g,d)}c.call(this,g);return d}return c.call(this,d,...a)};`}
 })()</script>`;
 
-// settings() → réglages ; steamLibs() → dossiers Steam
-module.exports = function createWallpaper({ settings, steamLibs }) {
+// settings() → réglages ; steamLibs() → dossiers Steam ; extraRoots() → autres dossiers de projets Wallpaper Engine
+// (console : C:\Console\wallpapers, fonds copiés par son propriétaire)
+module.exports = function createWallpaper({ settings, steamLibs, extraRoots = () => [] }) {
   const served = new Map(); // id → { root, file, only, props } ; only : ce seul fichier est servi
   function serve(file, { only = false, props } = {}) {
     const id = crypto.createHash('sha1').update(`${only}|${file}`).digest('hex').slice(0, 20);
@@ -101,6 +102,11 @@ module.exports = function createWallpaper({ settings, steamLibs }) {
   let found = new Map();
   async function engine() {
     found = new Map();
+    for (const root of extraRoots()) {
+      let dirs = [];
+      try { dirs = fs.readdirSync(root); } catch { continue; }
+      for (const d of dirs) { const p = project(path.join(root, d)); if (p) found.set(p.path, p); }
+    }
     for (const lib of await steamLibs()) {
       const apps = path.join(lib, 'steamapps');
       for (const root of [path.join(apps, 'workshop', 'content', '431960'), ...['myprojects', 'defaultprojects'].map((d) => path.join(apps, 'common', 'wallpaper_engine', 'projects', d))]) {

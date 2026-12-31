@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('launcher', {
   wifiOn: () => ipcRenderer.invoke('wifi:on'),
   wifiLocation: (admin) => ipcRenderer.invoke('wifi:location', admin),
   wifiSetupMode: () => ipcRenderer.invoke('wifi:setupMode'),
+  settingsOnly: () => ipcRenderer.invoke('console:settingsOnly'),
   wifiSetupDone: () => ipcRenderer.invoke('wifi:setupDone'),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (s) => ipcRenderer.invoke('settings:set', s),

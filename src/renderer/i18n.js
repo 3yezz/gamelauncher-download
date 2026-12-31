@@ -115,6 +115,7 @@
 "Le lanceur se met de côté quand un jeu démarre":["The launcher steps aside when a game starts","El lanzador se aparta cuando empieza un juego"],
 "Fermer":["Close","Cerrar"],
 "Quitter Game Launcher":["Quit Game Launcher","Salir de Game Launcher"],
+"Fermer les paramètres":["Close settings","Cerrar los ajustes"],
 "Jeux et onglets affichés":["Games and tabs shown","Juegos y pestañas visibles"],
 "Jeux non installés":["Games not installed","Juegos no instalados"],
 "Dans les onglets Steam et Xbox":["In the Steam and Xbox tabs","En las pestañas Steam y Xbox"],
