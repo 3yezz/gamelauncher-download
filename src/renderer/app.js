@@ -402,6 +402,7 @@ const DO = {
   consoles: () => openConsoles(),
   recap: () => openRecap(),
   shop: () => openShop(),
+  web: () => api.browserOpen(),
   add: () => openMenu('add'),
   shuffle: () => { setZone('games'); shuffle(); },
 };
@@ -2444,7 +2445,7 @@ function renderTabs() {
   const item = (attrs, icon, label) => `<button ${attrs} title="${label}" aria-label="${label}">${ico(icon)}</button>`;
   const html = item('data-do="search"', 'search', 'Rechercher (F)')
     + TABS.map((t, i) => (tabVisible(t, i) ? item(`class="${!S.cons && i === S.tab ? 'on' : ''}" data-tab="${i}"`, t.icon, t.label) : '')).join('')
-    + '<hr>' + item(S.cons ? 'data-do="consoles" class="on" aria-current="page"' : 'data-do="consoles"', 'tv', 'Mes consoles Xbox') + item('data-do="shop"', 'download', 'Boutique') + item('data-do="refresh"', 'refresh', api.isMac ? 'Rafraîchir (⌘R)' : 'Rafraîchir (F5)')
+    + '<hr>' + item(S.cons ? 'data-do="consoles" class="on" aria-current="page"' : 'data-do="consoles"', 'tv', 'Mes consoles Xbox') + item('data-do="shop"', 'download', 'Boutique') + item('data-do="web"', 'globe', 'Navigateur') + item('data-do="refresh"', 'refresh', api.isMac ? 'Rafraîchir (⌘R)' : 'Rafraîchir (F5)')
     + item('data-do="menu"', 'gear', 'Paramètres (M)');
   // inchangé : on ne touche à rien (sinon l'animation se rejoue)
   if (html !== renderTabs.last) { $('#tabs').innerHTML = renderTabs.last = html; paintFocus(); }

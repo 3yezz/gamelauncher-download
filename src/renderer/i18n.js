@@ -880,6 +880,7 @@
 "Windows passera dans la nouvelle langue à la prochaine ouverture de la session. La fermer et la rouvrir maintenant ?":["Windows will switch to the new language the next time the session opens. Sign out and back in now?","Windows cambiará al nuevo idioma la próxima vez que se abra la sesión. ¿Cerrarla y volver a abrirla ahora?"],
 "Rouvrir la session":["Sign in again","Volver a abrir la sesión"],
 "Boutique":["Store","Tienda"],
+"Navigateur":["Browser","Navegador"],
 "Installation…":["Installing…","Instalando…"],
 "Installé":["Installed","Instalado"],
 "Échec":["Failed","Error"],

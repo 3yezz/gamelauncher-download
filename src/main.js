@@ -2618,7 +2618,9 @@ app.on('quit', () => { if (consoleExit) app.exit(consoleExit); });
 // Un lien web reçu au lancement ouvre seulement la fenêtre navigateur si le lanceur n'est pas déjà ouvert ; s'il
 // l'est, le lien (ou un second lancement) lui est passé et ce processus s'arrête.
 const startUrl = browser.urlFrom(process.argv);
-const browserOnly = !!startUrl && !consoleMode && !cloudLinkFrom(startUrl);
+// --navigateur : raccourci « Navigateur » du bureau, ouvre le navigateur de Game Launcher sur sa page d'accueil
+const browserArg = process.argv.includes('--navigateur');
+const browserOnly = ((!!startUrl && !cloudLinkFrom(startUrl)) || browserArg) && !consoleMode;
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
 else if (browserOnly) app.releaseSingleInstanceLock(); // le lanceur pourra s'ouvrir normalement pendant ce temps
@@ -2627,9 +2629,11 @@ app.on('second-instance', (_e, argv) => {
   const cloud = url && cloudLinkFrom(url);
   if (cloud && win && !win.isDestroyed()) return openCloudWindow(cloud);
   if (url) return browser.openBrowser(url);
+  if (argv.includes('--navigateur')) return browser.openBrowser();
   if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 });
 ipcMain.handle('browser:default', () => browser.openDefaultSettings());
+ipcMain.handle('browser:open', (event) => { if (fromWin(event)) browser.openBrowser(); });
 // Batterie présente ? (le niveau vient de navigator.getBattery, qui ne distingue pas un PC fixe d'un portable chargé)
 ipcMain.handle('sys:hasBattery', () => new Promise((res) => {
   if (process.platform === 'darwin') return execFile('pmset', ['-g', 'batt'], (e, out) => res(!e && /InternalBattery/.test(out)));
@@ -2710,7 +2714,8 @@ app.on('activate', () => {
 app.whenReady().then(() => {
   if (!gotLock) return;
   browser.registerBrowser();
-  if (browserOnly) return browser.openBrowser(startUrl);
+  if (browserOnly) return browser.openBrowser(startUrl || undefined);
+  if (browserArg) setTimeout(() => browser.openBrowser(), 1500); // console : lanceur puis navigateur devant
   library = loadLibrary();
   i18n.set(library.settings.lang || app.getLocale().slice(0, 2));
   protocol.handle('wall', wallpaper.handle);
