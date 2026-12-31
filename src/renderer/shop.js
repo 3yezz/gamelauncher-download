@@ -358,7 +358,13 @@ async function shopAct(act) {
   if (act === 'more') { S.shop.detail.sec = 1; sfx.select(); renderShop(); return renderHints(); }
   if (act === 'install') return askWhere(g.id);
   if (act === 'cancel') return api.shopCancel(g.id);
-  if (act === 'play') { const lg = libGameOf(g.id); if (lg) { closeShop(); closeShop(); return play(lg.id); } return toast('Jeu introuvable sur l’étagère', true); }
+  if (act === 'play') {
+    let lg = libGameOf(g.id);
+    // jeu tout juste installé : l'étagère reçue pendant que la boutique est ouverte attend sa fermeture (applyPendingArt)
+    if (!lg && pendingGames?.some((x) => x.shopId === g.id)) { closeShop(); closeShop(); applyPendingArt(); lg = libGameOf(g.id); if (lg) return play(lg.id); }
+    if (lg) { closeShop(); closeShop(); return play(lg.id); }
+    return toast('Jeu introuvable sur l’étagère', true);
+  }
   if (act === 'uninstall') {
     const ok = await askConfirm(`Désinstaller « ${g.name} » ?`, `Le dossier du jeu est supprimé : ${g.state.dir || ''}. Les sauvegardes gardées ailleurs ne sont pas touchées.`, 'Désinstaller');
     S.overlay = 'shop';
