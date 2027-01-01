@@ -62,6 +62,10 @@ module.exports = function videos({ app, ipcMain, send, fromWin, getLibrary, save
         duration: Number(v.duration) || 0,
         description: String(v.description || ''),
         featured: !!v.featured,
+        // Versions d'un même titre (VOSTFR/VF/…) regroupées côté serveur.
+        versions: Array.isArray(v.versions)
+          ? v.versions.map((x) => ({ id: String(x.id || ''), label: String(x.label || ''), count: Number(x.count) || 0 })).filter((x) => x.id)
+          : null,
         // Liste : épisodes souvent absents (miroir drama) → chargés à la demande
         // via videos:detail. episodesOf gère le cas « film = une seule adresse ».
         episodes: episodesOf(v),

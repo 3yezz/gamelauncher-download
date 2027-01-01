@@ -42,6 +42,7 @@ async function loadVideos(force) {
 }
 function closeVideos() {
   if (S.vid?.player) return vidClosePlayer();
+  if (S.vid?.picker) { S.vid.k = S.vid.picker.back; S.vid.picker = null; sfx.back(); renderVideos(); return updateUI(); }
   if (S.vid?.detail) { S.vid.k = S.vid.detail.back; S.vid.detail = null; sfx.back(); renderVideos(); return updateUI(); }
   if (S.vid?.view && S.vid.view !== 'home') { S.vid.k = null; S.vid.view = 'home'; sfx.back(); renderVideos(); return updateUI(); }
   S.vid = null;
@@ -54,7 +55,7 @@ function closeVideos() {
 }
 
 const vidCover = (v, cls = 'vd-cover') => `<span class="${cls}" style="--img:url('${esc(v.poster)}')">${v.poster ? '' : `<span class="vd-noimg"><b>${esc(v.title)}</b><small>${esc(v.category || '')}</small></span>`}</span>`;
-const vidCard = (v, row) => `<button class="vd-card" data-k="v:${esc(v.id)}:${row}" data-id="${esc(v.id)}">${vidCover(v)}<b>${esc(v.title)}</b><small>${esc([v.category, v.year, fmtDuration(v.duration)].filter(Boolean).join(' · '))}</small></button>`;
+const vidCard = (v, row) => `<button class="vd-card" data-k="v:${esc(v.id)}:${row}" data-id="${esc(v.id)}">${vidCover(v)}${v.versions && v.versions.length > 1 ? `<span class="vd-badge">${v.versions.length} ${esc(I18N.t('versions'))}</span>` : ''}<b>${esc(v.title)}</b><small>${esc([v.category, v.year, fmtDuration(v.duration)].filter(Boolean).join(' · '))}</small></button>`;
 const vidCollage = (list) => `<span class="vd-collage n${Math.min(4, list.length)}">${list.slice(0, 4).map((v) => vidCover(v, 'vd-cc')).join('')}</span>`;
 
 const vidCatLabel = (c) => (c === 'all' ? 'Tout' : c === 'search' ? 'Rechercher' : c);
@@ -76,27 +77,75 @@ function vidHeroHtml(h) {
     <span class="sh-dots">${vidFeatured().map((_, i) => `<i class="${i === S.vid.hero ? 'on' : ''}"></i>`).join('')}</span>`;
 }
 
-function renderVidHome() {
-  const v = S.vid, videos = v.videos;
-  const feat = vidFeatured();
-  v.hero = ((v.hero % feat.length) + feat.length) % feat.length;
-  const h = feat[v.hero];
-  const side = videos.filter((x) => x !== h).slice(0, 2);
-  const cats = vidCats().filter((c) => c !== 'all');
-  const n = (k) => `${vidViewList(k).length}`;
-  let html = `<section class="bt-top">
-      <button class="bt-hero" data-k="hero" style="--img:url('${esc(h.banner || h.poster)}')">${vidHeroHtml(h)}</button>
-      <div class="bt-side">${side.map((x) => `<button class="bt-tile" data-k="v:${esc(x.id)}:side" data-id="${esc(x.id)}" style="--img:url('${esc(x.banner || x.poster)}')"><span class="bt-ttxt"><b>${esc(x.title)}</b><small>${esc(x.category || '')}</small></span></button>`).join('')}</div>
-    </section>
-    <section class="bt-row2 vd-row2">
-      <button class="bt-search" data-k="search">${ico('search')}<b>${esc(I18N.t('Rechercher'))}</b></button>
-      <button class="bt-tile wide" data-k="v:${esc(videos[videos.length > 3 ? 3 : 0]?.id || h.id)}:new" data-id="${esc(videos[videos.length > 3 ? 3 : 0]?.id || h.id)}" style="--img:url('${esc((videos[videos.length > 3 ? 3 : 0] || h).banner || (videos[videos.length > 3 ? 3 : 0] || h).poster)}')"><span class="bt-ttxt"><b>${esc((videos[videos.length > 3 ? 3 : 0] || h).title)}</b><small>${esc(I18N.t('Nouveauté'))}</small></span></button>
-    </section>`;
-  if (cats.length) {
-    html += `<h3 class="bt-h">${esc(I18N.t('Collections'))}</h3><div class="bt-scroll">
-      ${[...cats, 'all'].map((c) => `<button class="bt-group" data-k="cat:${esc(c)}:grp">${vidCollage(vidViewList(c))}<b>${esc(I18N.t(vidCatLabel(c)))}</b><small>${n(c)} vidéo${vidViewList(c).length > 1 ? 's' : ''}</small></button>`).join('')}</div>`;
+// Retrouve une vidéo par son id OU par l'id d'une de ses versions (les ids de
+// version ne sont pas des entrées de premier niveau après fusion).
+function vidFindByAnyId(id) {
+  return vidGame(id) || S.vid.videos.find((v) => Array.isArray(v.versions) && v.versions.some((x) => x.id === id));
+}
+// Dernière lecture (positions locales), entrée la plus récente d'abord.
+function vidContinue() {
+  const pos = vidPositions();
+  const best = {};  // id joué -> { at, t, d, ep }
+  for (const [key, p] of Object.entries(pos)) {
+    if (!p || !p.at || !p.d) continue;
+    const i = key.lastIndexOf('#');
+    const id = key.slice(0, i), ep = Number(key.slice(i + 1)) || 0;
+    if (!best[id] || p.at > best[id].at) best[id] = { ...p, ep };
   }
-  for (const c of cats) html += `<h3 class="bt-h">${esc(c)}</h3><div class="bt-scroll">${vidViewList(c).map((x) => vidCard(x, 'row-' + c)).join('')}</div>`;
+  const seen = new Set(), out = [];
+  for (const id of Object.keys(best).sort((a, b) => best[b].at - best[a].at)) {
+    const v = vidFindByAnyId(id);
+    if (v && !seen.has(v.id)) { seen.add(v.id); out.push({ v, p: best[id] }); }
+  }
+  return out;
+}
+// « Les plus regardés » : d'abord les plus lus localement, complété par vedettes/catalogue.
+function vidPopular() {
+  const pos = vidPositions(), counts = {};
+  for (const key of Object.keys(pos)) { const id = key.slice(0, key.lastIndexOf('#')); counts[id] = (counts[id] || 0) + 1; }
+  const seen = new Set(), out = [];
+  const add = (v) => { if (v && !seen.has(v.id)) { seen.add(v.id); out.push(v); } };
+  Object.keys(counts).sort((a, b) => counts[b] - counts[a]).forEach((id) => add(vidFindByAnyId(id)));
+  S.vid.videos.filter((v) => v.featured).forEach(add);
+  S.vid.videos.forEach(add);
+  return out.slice(0, 12);
+}
+// Hero « Dernière lecture » (carte de reprise), façon drama.
+function vidContinueHero({ v, p }) {
+  const pct = p.d ? Math.min(100, Math.round(p.t / p.d * 100)) : 0;
+  return `<button class="vh-cont" data-k="v:${esc(v.id)}:cont" data-id="${esc(v.id)}" style="--img:url('${esc(v.banner || v.poster)}')">
+    <span class="vh-cont-shade"></span>
+    <span class="vh-cont-poster" style="--img:url('${esc(v.poster)}')"></span>
+    <span class="vh-cont-copy">
+      <small class="vh-eyebrow">${esc(I18N.t('Dernière lecture'))}</small>
+      <b class="vh-ttl">${esc(v.title)}</b>
+      ${p.ep > 0 ? `<small class="vh-cont-ep">${esc(I18N.t('Épisode'))} ${p.ep + 1}</small>` : ''}
+      <span class="vh-cont-play">${ico('play')} ${esc(I18N.t('Lecture'))}</span>
+      <span class="vh-cont-bar"><i style="width:${pct}%"></i></span>
+      <small class="vh-cont-time">${esc(I18N.t('Reprendre à'))} ${vidClock(p.t)} · ${vidClock(p.t)} / ${vidClock(p.d)}</small>
+    </span>
+  </button>`;
+}
+// Hero de repli : une vedette (carrousel via le timer sur .bt-hero).
+function vidFeaturedHero() {
+  const feat = vidFeatured();
+  S.vid.hero = ((S.vid.hero % feat.length) + feat.length) % feat.length;
+  const h = feat[S.vid.hero];
+  return `<section class="bt-top vh-solo"><button class="bt-hero" data-k="hero" style="--img:url('${esc(h.banner || h.poster)}')">${vidHeroHtml(h)}</button></section>`;
+}
+const vidRankCard = (v, rank) => `<div class="vh-rank"><span class="vh-num">${rank}</span><button class="vd-card vh-rank-card" data-k="v:${esc(v.id)}:top" data-id="${esc(v.id)}">${vidCover(v)}${v.versions && v.versions.length > 1 ? `<span class="vd-badge">${v.versions.length} ${esc(I18N.t('versions'))}</span>` : ''}<b>${esc(v.title)}</b><small>${esc([v.category, v.year].filter(Boolean).join(' · '))}</small></button></div>`;
+
+function renderVidHome() {
+  const cont = vidContinue();
+  let html = cont.length ? vidContinueHero(cont[0]) : vidFeaturedHero();
+  const top = vidPopular();
+  if (top.length) {
+    html += `<h3 class="bt-h">${esc(I18N.t('Les plus regardés'))}</h3>
+      <div class="bt-scroll vh-rankrow">${top.map((x, i) => vidRankCard(x, i + 1)).join('')}</div>`;
+  }
+  for (const c of vidCats().filter((c) => c !== 'all')) {
+    html += `<h3 class="bt-h">${esc(c)}</h3><div class="bt-scroll">${vidViewList(c).slice(0, 30).map((x) => vidCard(x, 'row-' + c)).join('')}</div>`;
+  }
   return html;
 }
 
@@ -108,23 +157,36 @@ function renderVidGrid() {
     ${list.length ? `<div class="bt-grid vd-grid">${list.map((x) => vidCard(x, 'grid')).join('')}</div>` : `<p class="bt-none">${esc(I18N.t(empty))}</p>`}`;
 }
 
-async function vidOpenDetail(id) {
-  S.vid.detail = { id, back: S.vid.k };
+async function vidOpenDetail(id, verId) {
+  const vid = vidGame(id);
+  // Plusieurs versions (VOSTFR/VF/…) → « Choisir une version » d'abord.
+  if (vid && Array.isArray(vid.versions) && vid.versions.length > 1 && !verId) {
+    S.vid.picker = { id, back: S.vid.k };
+    S.vid.detail = null;
+    S.vid.k = 'ver:0';
+    sfx.select();
+    renderVideos();
+    updateUI();
+    return;
+  }
+  const back = S.vid.picker ? S.vid.picker.back : S.vid.k;
+  // id de la version à lire : celle choisie, sinon l'unique (ou l'entrée elle-même).
+  const epId = verId || (vid && Array.isArray(vid.versions) && vid.versions[0] ? vid.versions[0].id : id);
+  S.vid.picker = null;
+  S.vid.detail = { id, epId, back, season: null };
   S.vid.k = 'play';
   sfx.select();
   renderVideos();
   updateUI();
-  // Miroir drama : la liste n'a pas les épisodes → on charge le détail à la
-  // demande (adresses de lecture, saisons, synopsis), puis on réaffiche.
-  const vid = vidGame(id);
-  if (vid && !vid._loaded && (!vid.episodes || !vid.episodes.length)) {
-    vid._loading = true;
+  // Charge les épisodes de CETTE version (la liste ne les embarque pas).
+  if (vid && vid._loadedVer !== epId) {
+    vid._loading = true; vid._error = null; vid.episodes = [];
     if (S.vid?.detail?.id === id) renderVidDetail();
     try {
-      const d = await api.videosDetail(id);
+      const d = await api.videosDetail(epId);
       if (d && !d.error) {
         vid.episodes = d.episodes || [];
-        if (d.seasons) vid.seasons = d.seasons;
+        vid.seasons = d.seasons || [];
         if (d.description) vid.description = d.description;
         if (d.banner) vid.banner = d.banner;
         if (d.genres) vid.genres = d.genres;
@@ -132,10 +194,24 @@ async function vidOpenDetail(id) {
         if (d.cast) vid.cast = d.cast;
       } else if (d?.error) vid._error = d.error;
     } catch (e) { vid._error = cleanErr(e); }
-    vid._loading = false;
-    vid._loaded = true;
+    vid._loading = false; vid._loadedVer = epId;
     if (S.vid?.detail?.id === id && !S.vid.player) { renderVideos(); updateUI(); }
   }
+}
+
+function renderVidPicker() {
+  const v = S.vid, vid = vidGame(v.picker.id);
+  if (!vid || !Array.isArray(vid.versions)) { v.picker = null; return renderVideos(); }
+  const el = $('#videos');
+  el.innerHTML = `<div class="dt vd-dt">
+    <div class="dt-bg" style="--img:url('${esc(vid.banner || vid.poster)}')"></div>
+    <div class="dt-over">
+      <h1>${esc(vid.title)}</h1>
+      <p class="vd-meta">${esc(I18N.t('Choisir une version'))} · ${vid.versions.length} ${esc(I18N.t('versions'))}</p>
+      <div class="vd-verlist">${vid.versions.map((ver, i) => `<button class="vd-ver" data-k="ver:${i}"><b>${esc(ver.label)}</b><small>${ver.count ? `${ver.count} ${esc(I18N.t('épisodes'))}` : ''}</small></button>`).join('')}</div>
+    </div>
+  </div>`;
+  vidFocusEl(false);
 }
 
 function renderVidDetail() {
@@ -326,6 +402,7 @@ function renderVideos() {
   const v = S.vid;
   if (!v || v.player) return;
   const el = $('#videos');
+  if (v.picker) return renderVidPicker();
   if (v.detail) return renderVidDetail();
   v.view = v.view || 'home';
 
@@ -432,6 +509,7 @@ function vidOpenKey(k) {
   if (k === 'url') return askVideoServer();
   if (k === 'recheck') return loadVideos(true);
   if (k === 'play') { const g = vidGame(S.vid.detail.id); sfx.select(); return vidPlay(vidNext(g)); }
+  if (k.startsWith('ver:')) { const i = Number(k.slice(4)); const vid = S.vid.picker && vidGame(S.vid.picker.id); if (vid && vid.versions && vid.versions[i]) { sfx.select(); return vidOpenDetail(S.vid.picker.id, vid.versions[i].id); } return; }
   if (k.startsWith('season:')) { S.vid.detail.season = Number(k.slice(7)); sfx.select(); renderVideos(); updateUI(); return; }
   if (k.startsWith('ep:')) { sfx.select(); return vidPlay(Number(k.slice(3))); }
 }
@@ -471,6 +549,10 @@ function videosActions() {
     { btn: 'A', label: 'Lecture / pause', act: () => vidPlayerDo('toggle') },
     { btn: 'LB', act: () => vidPlayerDo('prev') },
     { btn: 'RB', act: () => vidPlayerDo('next') },
+    { btn: 'B', label: 'Retour', act: closeVideos },
+  ];
+  if (v.picker) return [
+    { btn: 'A', label: 'Choisir', act: vidActivate },
     { btn: 'B', label: 'Retour', act: closeVideos },
   ];
   if (v.detail) return [

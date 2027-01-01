@@ -1152,6 +1152,34 @@ body.vid-on .hints { z-index: 46; }
 .vd-eptxt b { font-size: max(14px, calc(var(--u) * 22)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vd-eptxt small { color: #9aa1ab; font-size: max(12px, calc(var(--u) * 18)); }
 .vd-eptxt .vd-epdesc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; }
+/* fusion des versions : badge sur la carte + sélecteur « Choisir une version » */
+.vd-card { position: relative; }
+.vd-badge { position: absolute; top: calc(var(--u) * 8); right: calc(var(--u) * 8); padding: calc(var(--u) * 4) calc(var(--u) * 12); border-radius: 999px; background: #000000b3; color: #fff; font-size: max(10px, calc(var(--u) * 16)); font-weight: 700; }
+.vd-verlist { display: flex; flex-direction: column; gap: calc(var(--u) * 12); max-width: 70%; margin-top: calc(var(--u) * 24); }
+.vd-ver { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 4); border: 0; border-radius: calc(var(--u) * 10); background: #1d2129; padding: calc(var(--u) * 16) calc(var(--u) * 22); color: #fff; text-align: left; transition: background .12s, box-shadow .12s; }
+.vd-ver:hover, .videos .vd-ver.foc { background: #262c37; }
+.vd-ver b { font-size: max(15px, calc(var(--u) * 26)); font-weight: 600; }
+.vd-ver small { color: #9aa1ab; font-size: max(12px, calc(var(--u) * 19)); }
+/* accueil : hero « Dernière lecture » + classement « Les plus regardés » */
+.vh-cont { position: relative; display: block; width: 100%; height: calc(var(--u) * 480); border: 0; border-radius: calc(var(--u) * 16); overflow: hidden; background: #171b22 var(--img) center / cover no-repeat; color: #fff; text-align: left; transition: box-shadow .15s; }
+.vh-cont-shade { position: absolute; inset: 0; background: linear-gradient(90deg, #000e 0%, #000a 34%, #0006 60%, #0000 82%), linear-gradient(0deg, #000a 0%, #0000 45%); }
+.vh-cont-poster { position: absolute; left: calc(var(--u) * 56); bottom: calc(var(--u) * 56); width: calc(var(--u) * 210); aspect-ratio: 2 / 3; border-radius: calc(var(--u) * 10); background: #232a35 var(--img) center / cover no-repeat; box-shadow: 0 10px 30px #000a; }
+.vh-cont-copy { position: absolute; left: calc(var(--u) * 300); right: 6%; bottom: calc(var(--u) * 56); display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 10); }
+.vh-eyebrow { color: var(--tint); font-size: max(12px, calc(var(--u) * 20)); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.vh-ttl { font-size: max(26px, calc(var(--u) * 62)); line-height: 1.04; font-weight: 800; text-shadow: 0 3px 20px #000b; }
+.vh-cont-ep { color: #dfe2e7; font-size: max(13px, calc(var(--u) * 22)); }
+.vh-cont-play { display: inline-flex; align-items: center; gap: calc(var(--u) * 10); margin-top: calc(var(--u) * 6); padding: calc(var(--u) * 12) calc(var(--u) * 40); border-radius: 999px; background: var(--tint); color: #fff; font-size: max(15px, calc(var(--u) * 26)); font-weight: 700; }
+.vh-cont-play svg { width: max(16px, calc(var(--u) * 28)); height: max(16px, calc(var(--u) * 28)); fill: none; stroke: currentColor; stroke-width: 2; }
+.vh-cont-bar { display: block; width: 100%; max-width: calc(var(--u) * 560); height: calc(var(--u) * 6); border-radius: 999px; background: #ffffff33; margin-top: calc(var(--u) * 8); overflow: hidden; }
+.vh-cont-bar i { display: block; height: 100%; background: #fff; }
+.vh-cont-time { color: #c9cdd4; font-size: max(12px, calc(var(--u) * 20)); }
+.videos .vh-cont.foc, .videos .bt-hero.foc { transform: none; }
+.vh-solo { grid-template-columns: 1fr !important; }
+.vh-rankrow { align-items: flex-end; padding-left: calc(var(--u) * 10); }
+.vh-rank { flex: none; display: flex; align-items: flex-end; }
+.vh-num { font-size: calc(var(--u) * 170); line-height: .72; font-weight: 800; color: transparent; -webkit-text-stroke: calc(var(--u) * 3) var(--tint); margin-right: calc(var(--u) * -34); position: relative; z-index: 0; user-select: none; }
+.vh-rank-card { position: relative; z-index: 1; width: calc(var(--u) * 210) !important; }
+.vh-rank-card .vd-cover { aspect-ratio: 2 / 3; }
 /* lecteur vidéo */
 body.vid-play .hints, body.vid-play .topbar { display: none; }
 .vd-epimg, .vd-epnum { position: relative; overflow: hidden; }
