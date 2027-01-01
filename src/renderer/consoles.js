@@ -106,7 +106,7 @@ $('#tabs').addEventListener('click', e => {
   if (b.dataset.do === 'menu') return openMenu('set:account');
   closeConsoles();
   if (b.dataset.do === 'search') return openSearch();
-  if (b.dataset.tab !== undefined) goTab(TABS[Number(b.dataset.tab)].id);
+  if (b.dataset.tab !== undefined) goTab(b.dataset.tab);
 }, true);
 function renderConsoles() {
   const list = S.consoles || [];

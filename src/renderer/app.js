@@ -30,29 +30,28 @@ const SOURCE_COLORS = {
   console: '#0b5d0b', // vert Xbox foncé
 };
 const SRC = { console: 'CONSOLE XBOX', steam: 'STEAM', epic: 'EPIC', manual: localPlatform, switch2: 'SWITCH 2', xbox: 'XBOX', cloud: 'CLOUD', gba: 'GBA', gamecube: 'GAMECUBE', wii: 'WII', ps2: 'PS2' };
-// Sections (panneau de gauche)
+// Sections (barre d'icônes à gauche)
 const TABS = [
   { id: 'all', label: 'Accueil', icon: 'home' },
-  { id: 'lib', label: 'Jeux installés', icon: 'gamepad' },
+  { id: 'full', label: 'Bibliothèque complète', icon: 'books' },
+  { id: 'lib', label: 'Jeux installés', icon: 'install' },
   { id: 'fav', label: 'Favoris', icon: 'star' },
   { id: 'hist', label: 'Historique de jeu', icon: 'clock' },
-  { id: 'full', label: 'Bibliothèque complète', icon: 'books' },
 ];
-// Plateformes, en haut de la bibliothèque : seulement celles qui ont des jeux dans la section
+// Plateformes, à la suite dans la barre : seulement celles qui ont des jeux
 const PLATS = [
-  { id: 'all', label: 'Tous les jeux' },
-  { id: 'steam', label: 'Steam' },
-  { id: 'epic', label: 'Epic' },
-  { id: 'xbox', label: 'Xbox' },
-  { id: 'gamepass', label: 'Game Pass' },
-  { id: 'cloud', label: 'Cloud' },
-  { id: 'manual', label: localPlatform },
-  { id: 'switch2', label: 'Switch 2' },
-  { id: 'ps2', label: 'PS2' },
-  { id: 'wii', label: 'Wii' },
-  { id: 'gamecube', label: 'GameCube' },
-  { id: 'gba', label: 'GBA' },
-  { id: 'console', label: 'Sur console' },
+  { id: 'steam', label: 'Steam', icon: 'steam' },
+  { id: 'epic', label: 'Epic', icon: 'epic' },
+  { id: 'xbox', label: 'Xbox', icon: 'xbox' },
+  { id: 'gamepass', label: 'Game Pass', icon: 'gift' },
+  { id: 'cloud', label: 'Cloud', icon: 'cloud' },
+  { id: 'manual', label: localPlatform, icon: 'pc' },
+  { id: 'switch2', label: 'Switch 2', icon: 'switch' },
+  { id: 'ps2', label: 'PS2', icon: 'playstation' },
+  { id: 'wii', label: 'Wii', icon: 'wii' },
+  { id: 'gamecube', label: 'GameCube', icon: 'gamecube' },
+  { id: 'gba', label: 'GBA', icon: 'gba' },
+  { id: 'console', label: 'Sur console', icon: 'console' },
 ];
 const SORTS = [['name', 'Trier de A à Z'], ['recent', 'Dernière session'], ['playtime', 'Temps de jeu'], ['added', "Date d'ajout"]];
 
@@ -60,7 +59,7 @@ const S = {
   games: [], list: [], sel: 0,
   running: new Set(), settings: {},
   tab: 0, sort: 0, plat: 'all', filter: 0, drop: null, // voir library.js
-  zone: 'games', zi: 0, // zone active (games, top, et cards sur l'accueil ; side, plats, tools, drop ailleurs) et bouton visé
+  zone: 'games', zi: 0, // zone active (games, top, et cards sur l'accueil ; side, tools, drop ailleurs) et bouton visé
   mode: 'shelf',      // shelf | closed | open | cart
   overlay: null,      // null | menu | booklet | modal
   focus: null, busy: false,
@@ -287,10 +286,10 @@ function metrics() {
       fit: Math.max(1, Math.floor((W - 220 * u - 96 * u) / step)),
     };
   }
-  // mêmes mesures que --side et --grid-top dans le CSS
-  const x0 = Math.max(225, 400 * u) + 50 * u, y0 = searching() ? Math.max(112, 160 * u) : Math.max(206, 320 * u), gap = 24 * u;
+  // mêmes mesures que --side et --from dans le CSS
+  const x0 = Math.max(68, 150 * u) + 40 * u, y0 = searching() ? Math.max(112, 160 * u) : Math.max(160, 246 * u), gap = 24 * u;
   const room = W - x0 - 50 * u;
-  const cols = Math.max(2, Math.floor((room + gap) / (Math.max(116, 180 * u) + gap)));
+  const cols = Math.max(2, Math.floor((room + gap) / (Math.max(116, 190 * u) + gap)));
   const w = (room - gap * (cols - 1)) / cols, h = w * 1.5;
   return { home: false, x0, y0, gap, cols, w, h, fit: Math.max(1, Math.floor((H - y0 - 60 + gap) / (h + gap))) };
 }
@@ -348,17 +347,13 @@ function renderShelf() {
 }
 
 // ----- Zones : jeux, barre du haut, cartes, barre latérale -----
-const ZONES = { top: '#topnav button, .status button', cards: '#cards button', side: '#tabs button', plats: '#lib-plats button', tools: '#lib-tools [data-tool]', drop: '.lib-drop button' };
+const ZONES = { top: '#topnav button, .status button', cards: '#cards button', side: '#tabs button', tools: '#lib-tools [data-tool]', drop: '.lib-drop button' };
 // boutons visibles d'une zone
 const zoneItems = (z = S.zone) => (ZONES[z] ? [...document.querySelectorAll(ZONES[z])].filter((b) => b.offsetParent) : []);
 function paintFocus() {
   document.querySelectorAll('.foc:not(#set-nav .foc)').forEach((b) => b.classList.remove('foc'));
   if (S.cons) paintConsoleFocus();
-  else {
-    const b = zoneItems()[S.zi];
-    b?.classList.add('foc');
-    if (S.zone === 'plats') b?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }
+  else zoneItems()[S.zi]?.classList.add('foc');
   document.body.classList.toggle('in-games', S.zone === 'games');
 }
 function setZone(z, i = 0) {
@@ -382,7 +377,7 @@ function nav(btn) {
       if (i !== S.zi) setZone(S.zone, i);
       else if (btn === 'LEFT' && !isHome()) enterSide();
     } else if (S.zone === 'side') {
-      if (btn === 'RIGHT') setZone(n ? 'games' : 'plats');
+      if (btn === 'RIGHT') setZone(n ? 'games' : 'tools');
     } else if (S.zone === 'drop') {
       if (btn === 'LEFT' || btn === 'RIGHT') closeDrop();
     } else if (!isHome()) {
@@ -416,13 +411,11 @@ function goTab(id) {
   rebuildList();
 }
 const DO = {
-  lib: () => goTab('lib'),
+  lib: () => goTab('full'),
   cloud: () => goTab('cloud'),
   search: () => openSearch(),
   refresh: () => refreshAll(true),
   menu: () => openMenu(),
-  account: () => openMenu('set:account'),
-  manage: () => openMenu('set:library'),
   consoles: () => openConsoles(),
   recap: () => openRecap(),
   shop: () => openShop(),
@@ -2489,9 +2482,8 @@ function renderHints() {
 
 function renderTabs() {
   const item = (attrs, icon, label) => `<button ${attrs} title="${label}" aria-label="${label}">${ico(icon)}</button>`;
-  // panneau de la bibliothèque ; sur la page des consoles, la barre étroite d'icônes
-  const html = !S.cons ? sideHtml() : item('data-do="search"', 'search', 'Rechercher (F)')
-    + TABS.map((t, i) => item(`data-tab="${i}"`, t.icon, t.label)).join('')
+  const html = item('data-do="search"', 'search', 'Rechercher (F)')
+    + [...TABS, ...shownPlats()].map((t) => item(`class="${!S.cons && !searching() && t.id === place() ? 'on' : ''}" data-tab="${t.id}"`, t.icon, t.label)).join('')
     + '<hr>' + item(S.cons ? 'data-do="consoles" class="on" aria-current="page"' : 'data-do="consoles"', 'tv', 'Mes consoles Xbox') + item('data-do="shop"', 'download', 'Boutique') + item('data-do="videos"', 'film', 'Vidéos') + item('data-do="web"', 'globe', 'Navigateur') + item('data-do="refresh"', 'refresh', api.isMac ? 'Rafraîchir (⌘R)' : 'Rafraîchir (F5)')
     + item('data-do="menu"', 'gear', 'Paramètres (M)');
   // inchangé : on ne touche à rien (sinon l'animation se rejoue)
@@ -2504,7 +2496,7 @@ $('#tabs').addEventListener('click', (e) => {
   if (!t || S.busy) return;
   if (S.overlay) forceCloseOverlay();
   if (S.mode !== 'shelf') return;
-  goTab(TABS[+t.dataset.tab].id);
+  goTab(t.dataset.tab);
 });
 
 function subText(g) {
@@ -2527,7 +2519,7 @@ function updateUI() {
   $('#cap-title').textContent = g ? g.name : '';
   $('#cap-sub').textContent = subText(g);
   const n = S.list.length;
-  $('#section').innerHTML = searching() ? `Recherche<small>${n} jeu${n > 1 ? 'x' : ''}</small>` : TABS[S.tab].label;
+  $('#section').innerHTML = searching() ? `Recherche<small>${n} jeu${n > 1 ? 'x' : ''}</small>` : placeLabel();
   if (S.cons) consoleHeading();
   if (S.mode === 'shelf') updateHero(g);
   renderHints();
