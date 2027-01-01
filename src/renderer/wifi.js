@@ -39,6 +39,7 @@ function wifiItems() {
     cur && { icon: 'wifi', label: cur.ssid, desc: WIFI_NET[w.internet] || WIFI_NET.none, value: cur.bars != null ? WIFI_SIGNAL[cur.bars] : '', ok: online, keep: true, act: () => {} },
     cur && { label: 'Se déconnecter', keep: true, act: wifiDisconnect },
     cur && { label: 'Oublier ce réseau', desc: 'Le mot de passe sera redemandé', danger: true, keep: true, act: () => wifiForget(cur.ssid) },
+    { icon: 'qr', label: 'Scanner un QR code', desc: 'Montre à la caméra le QR code Wi-Fi d’un téléphone ou d’une box', keep: true, act: wifiScan },
     { section: others.length ? 'Réseaux disponibles' : 'Aucun autre réseau trouvé' },
     ...others.map((n) => ({
       icon: 'wifi', label: n.ssid,
@@ -71,23 +72,24 @@ async function wifiRefresh() {
 // actualisé toutes les 8 s tant que la page est ouverte (réseaux qui apparaissent, Internet qui arrive)
 async function wifiLoop() {
   S.wifiLooping = true;
-  while (onWifiPage() || S.overlay === 'kbd') {
-    if (!S.wifiBusy && S.overlay !== 'kbd') await wifiRefresh();
+  while (onWifiPage() || S.overlay === 'kbd' || S.overlay === 'qr') {
+    if (!S.wifiBusy && onWifiPage()) await wifiRefresh();
     await new Promise((r) => setTimeout(r, 8000));
   }
   S.wifiLooping = false;
 }
-async function wifiConnect(n, retry = false) {
+// qr : mot de passe lu dans un QR code, il passe avant celui déjà enregistré
+async function wifiConnect(n, retry = false, qr = null) {
   if (S.wifiBusy) return;
-  let pw = null;
-  if (n.secure && (!n.known || retry)) {
+  let pw = qr;
+  if (!qr && n.secure && (!n.known || retry)) {
     pw = await askKeyboard(`Mot de passe de « ${n.ssid} »`, { secret: true, min: 8, max: 63, okLabel: 'Se connecter' });
     if (pw == null) return;
   }
   S.wifiBusy = n.ssid;
   if (onWifiPage()) renderMenu();
   let r;
-  try { r = await api.wifiConnect(n.ssid, pw); } catch (e) { r = { ok: false, status: cleanErr(e) }; }
+  try { r = await api.wifiConnect(n.ssid, pw, n.hidden); } catch (e) { r = { ok: false, status: cleanErr(e) }; }
   S.wifiBusy = null;
   if (r.ok) toast(`Connecté à ${n.ssid}`);
   else if (r.status === 'InvalidCredential') { toast('Mot de passe incorrect', true); return wifiConnect(n, true); }
@@ -117,4 +119,81 @@ async function wifiAllowLocation(admin) {
   await wifiRefresh();
   if (S.wifi?.access === 'Allowed') toast('Localisation autorisée : recherche des réseaux');
   else if (admin && S.wifiMachineDeny) toast('Autorisation refusée', true);
+}
+
+// ---------- QR code Wi-Fi (wifi-qr.js) : la caméra dans un cadre, connexion dès qu'un QR code Wi-Fi est lu ----------
+const QR = { cam: null, run: 0 };
+const wifiScanActions = () => [{ btn: 'B', label: 'Annuler', act: () => wifiScanClose() }, QR.cam?.cameras > 1 && { btn: 'Y', label: 'Autre caméra', act: wifiScanNext }].filter(Boolean);
+function wifiScanText(t, bad = false) { const p = $('#qr p'); p.textContent = t; p.classList.toggle('bad', bad); }
+
+async function wifiScan() {
+  if (S.wifiBusy || S.overlay === 'qr') return;
+  // caméra refusée par Windows : autorisée d'office sur la console, sinon avec l'accord de la personne
+  try {
+    let c = await api.wifiCamera(false);
+    if (!c.ok) {
+      if (!S.consoleMode && !S.wifiSetup) {
+        const ok = await askConfirm('Caméra bloquée', 'Windows bloque la caméra pour les applications. L’autoriser pour lire le QR code ?', 'Autoriser');
+        S.overlay = 'menu';
+        updateUI();
+        if (!ok) return renderMenu();
+      }
+      c = await api.wifiCamera(true);
+    }
+  } catch {} // état inconnu : l'ouverture de la caméra dira si elle est refusée
+  let el = $('#qr');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'qr';
+    el.innerHTML = '<div class="qr-box"><h3>Scanner un QR code</h3><div class="qr-view"><video muted playsinline></video><i class="qr-frame"></i></div><p></p></div>';
+    el.addEventListener('click', (e) => { if (e.target === el) wifiScanClose(); });
+    document.body.appendChild(el);
+  }
+  const run = ++QR.run;
+  S.overlay = 'qr';
+  document.body.classList.add('qr-on');
+  el.classList.remove('hidden', 'live');
+  requestAnimationFrame(() => el.classList.add('on'));
+  wifiScanText('Ouverture de la caméra…');
+  updateUI();
+  let found = null;
+  try {
+    const cam = await WifiQr.start(el.querySelector('video'), (text) => {
+      if (run !== QR.run) return true;
+      const r = WifiQr.parse(text);
+      if (!r) { wifiScanText('Ce n’est pas un QR code Wi-Fi', true); return false; }
+      if (r.error) { wifiScanText(r.error, true); return false; }
+      found = r;
+      wifiScanClose(r);
+      return true;
+    });
+    if (run !== QR.run || found) return cam.stop(); // fermé, ou déjà lu, pendant l'ouverture
+    QR.cam = cam;
+    el.classList.add('live');
+    wifiScanText('Place le QR code Wi-Fi dans le cadre');
+    renderHints();
+  } catch (e) {
+    if (run === QR.run) wifiScanText(WifiQr.cameraError(e), true);
+  }
+}
+async function wifiScanNext() {
+  sfx.move();
+  try { await QR.cam?.next(); } catch (e) { wifiScanText(WifiQr.cameraError(e), true); }
+}
+function wifiScanClose(r = null) {
+  QR.run++;
+  QR.cam?.stop();
+  QR.cam = null;
+  const el = $('#qr');
+  el.classList.remove('on');
+  setTimeout(() => S.overlay !== 'qr' && el.classList.add('hidden'), 180);
+  document.body.classList.remove('qr-on');
+  S.overlay = 'menu';
+  if (r) sfx.select(); else sfx.back();
+  renderMenu();
+  updateUI();
+  if (!r) return;
+  toast(`Connexion à ${r.ssid}…`, false, 8000);
+  const seen = S.wifi?.networks.find((n) => n.ssid === r.ssid);
+  wifiConnect({ ssid: r.ssid, secure: r.secure, hidden: r.hidden && !seen, known: false }, false, r.password || null);
 }

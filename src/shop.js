@@ -280,7 +280,7 @@ module.exports = Object.assign(function shop({ app, ipcMain, send, fromWin, getL
   class AccessError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
   async function serverCall(r, body = {}) {
     const me = identity();
-    const res = await fetch(serverUrl() + '?api=' + r, {
+    const res = await fetch((serverUrl() || DEFAULT_SERVER) + '?api=' + r, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(30000),
       body: JSON.stringify({ id: me.id, secret: me.secret, name: os.hostname(), os: `${process.platform} ${os.release()}`, version: app.getVersion(), ...body }),
     });
@@ -614,5 +614,5 @@ module.exports = Object.assign(function shop({ app, ipcMain, send, fromWin, getL
   });
   // fermer Game Launcher pendant un téléchargement : on arrête proprement (le .part reste pour la reprise)
   app.on('before-quit', () => { for (const j of jobs.values()) j.abort(); });
-  return { driveId, fileUrl, imageUrl, normalize, catalogFromFolder };
+  return { driveId, fileUrl, imageUrl, normalize, catalogFromFolder, serverCall };
 }, module.exports);

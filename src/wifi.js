@@ -63,16 +63,27 @@ async function status() {
   return { ...r, networks: list.map((n) => ({ ...n, connected: n.ssid === r.connected })) };
 }
 
-// sans mot de passe : réseau ouvert ou déjà enregistré ; la connexion est mémorisée (reconnexion automatique)
-async function connect(ssid, password) {
+// sans mot de passe : réseau ouvert ou déjà enregistré ; la connexion est mémorisée (reconnexion automatique).
+// hidden : réseau masqué (QR code) : il apparaît sans nom, son nom est essayé sur chacun des réseaux sans nom
+async function connect(ssid, password, hidden = false) {
   if (typeof ssid !== 'string' || !ssid || ssid.length > 64) throw new Error('Réseau inconnu');
   const pass = password ? `$c = New-Object Windows.Security.Credentials.PasswordCredential; $c.Password = ${psString(password)}; ` : '';
   const r = await runWinrt(PRELUDE + `$a = WifiAdapter; if (-not $a) { throw 'Aucune carte Wi-Fi' }
 $n = FindNetwork $a ${psString(ssid)}
-if (-not $n) { ConvertTo-Json @{ status = 'NetworkNotAvailable' } -Compress; return }
 ${pass}$k = [Windows.Devices.WiFi.WiFiReconnectionKind]::Automatic
+if (-not $n -and ${hidden ? '$true' : '$false'}) {
+  if (-not $c) { $c = New-Object Windows.Security.Credentials.PasswordCredential }
+  $st = 'NetworkNotAvailable'
+  foreach ($h in @($a.NetworkReport.AvailableNetworks | Where-Object { -not $_.Ssid } | Sort-Object NetworkRssiInDecibelMilliwatts -Descending | Select-Object -First 4)) {
+    $res = Await ($a.ConnectAsync($h, $k, $c, ${psString(ssid)})) ([Windows.Devices.WiFi.WiFiConnectionResult])
+    $st = "$($res.ConnectionStatus)"
+    if ($st -eq 'Success') { break }
+  }
+  ConvertTo-Json @{ status = $st } -Compress; return
+}
+if (-not $n) { ConvertTo-Json @{ status = 'NetworkNotAvailable' } -Compress; return }
 $res = if ($c) { Await ($a.ConnectAsync($n, $k, $c)) ([Windows.Devices.WiFi.WiFiConnectionResult]) } else { Await ($a.ConnectAsync($n, $k)) ([Windows.Devices.WiFi.WiFiConnectionResult]) }
-ConvertTo-Json @{ status = "$($res.ConnectionStatus)" } -Compress`, { timeout: 60000, what: 'Wi-Fi' });
+ConvertTo-Json @{ status = "$($res.ConnectionStatus)" } -Compress`, { timeout: hidden ? 120000 : 60000, what: 'Wi-Fi' });
   return { ok: r.status === 'Success', status: r.status };
 }
 
@@ -107,4 +118,12 @@ ConvertTo-Json @{ machine = (Get-ItemProperty 'HKLM:\\${key}' -ErrorAction Silen
   return { machine: r.machine || null };
 }
 
-module.exports = { status, connect, disconnect, forget, radioOn, allowLocation };
+
+// caméra autorisée pour ce compte aux applications de bureau (QR code Wi-Fi), sans droits administrateur
+async function allowCamera() {
+  const key = 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\webcam';
+  await runWinrt(`foreach ($k in '${key}', '${key}\\NonPackaged') { if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }; Set-ItemProperty $k Value Allow }
+ConvertTo-Json @{ ok = $true } -Compress`, { what: 'Caméra' });
+}
+
+module.exports = { status, connect, disconnect, forget, radioOn, allowLocation, allowCamera };

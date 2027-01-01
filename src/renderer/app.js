@@ -1283,6 +1283,8 @@ function settingsCatItems(cat) {
       // fenêtre des paramètres du bureau de la console : pas de mise à jour (faite par le lanceur de la console)
       !S.settingsOnly && { section: 'Mise à jour' },
       !S.settingsOnly && updateItem(),
+      !S.settingsOnly && { section: 'Aide' },
+      !S.settingsOnly && { icon: 'bug', label: 'Signaler un bug', desc: 'Envoie une capture de l’accueil. Pour un autre écran : F8, ou L3 + R3 à la manette, sur cet écran', arrow: true, act: () => setTimeout(openBug, 450) },
       { section: 'Affichage' },
       !S.consoleMode && { label: 'Plein écran', desc: 'Raccourci : F11', toggle: document.body.classList.contains('fullscreen'), act: toggleFullscreen, keep: true },
       !S.consoleMode && !api.isMac && { label: 'Navigateur par défaut', desc: 'Ouvrir les liens web dans Game Launcher (réglage Windows)', act: () => api.browserDefault() },
@@ -2355,6 +2357,8 @@ function glyph(btn, extra = '') {
 function actionsFor() {
   if (S.overlay === 'files') return filesActions();
   if (S.overlay === 'kbd') return keyboardActions();
+  if (S.overlay === 'qr') return wifiScanActions();
+  if (S.overlay === 'bug') return bugActions();
   if (S.overlay === 'power') return [{ btn: 'A', label: 'Valider', act: () => runPower(S.powIdx) }, { btn: 'B', label: 'Fermer', act: closePower }, { btn: 'START', act: closePower }];
   if (S.overlay === 'menu' && isSettingsPage() && S.setNav) return [{ btn: 'A', label: 'Ouvrir', act: enterSettings }, { btn: 'B', label: 'Fermer', act: menuBack }];
   if (S.overlay === 'menu' && S.wifiSetup) return [{ btn: 'A', label: 'Valider', act: () => runMenu(S.menuIdx) }];
@@ -2593,6 +2597,7 @@ document.addEventListener('keydown', (e) => {
   if (S.overlay === 'capture') { e.preventDefault(); captureKey(e); return; }
   if (api.isMac && e.metaKey && e.ctrlKey && e.key.toLowerCase() === 'f') return;
   if (e.key === 'F11'){ e.preventDefault(); if (!S.consoleMode) toggleFullscreen(); return; }
+  if (e.key === 'F8') { e.preventDefault(); if (!e.repeat) openBug(); return; }
   if (S.overlay === 'modal') { if (e.key === 'Escape') closeModal(); return; }
   if (e.target.matches?.('input')) return;
   // Ctrl+F : recherche
@@ -2646,8 +2651,13 @@ function pollPad(t) {
       if (Math.abs(rest[i] || 0) > 0.3) return 0;
       return Math.abs(v - (rest[i] || 0)) < 0.25 ? 0 : v;
     };
+    // L3 + R3 : signaler un bug (R3 ne fait alors pas son action)
+    const both = !!(pad.buttons[10]?.pressed && pad.buttons[11]?.pressed);
+    if (both && !padPrev.both) { setInput('pad'); openBug(); }
+    padPrev.both = both;
     for (const [i, btn] of Object.entries(PADMAP)) {
       const down = !!pad.buttons[i]?.pressed;
+      if (btn === 'RS' && both) { padPrev[i] = down; continue; }
       if (down && !padPrev[i]) { setInput('pad'); press(btn); }
       if (!down && padPrev[i]) release(btn);
       padPrev[i] = down;

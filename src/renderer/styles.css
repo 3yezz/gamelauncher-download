@@ -876,6 +876,37 @@ body.kbd-on .hints { z-index: 82; }
 #kbd .kb-ok { background: #107c10; } #kbd .kb-ok.foc, #kbd .kb-ok:hover { background: #138a13; }
 #kbd .kb-del { background: #3a2226; }
 
+/* ---------- Signaler un bug (bug.js) ---------- */
+#bug { position: fixed; inset: 0; z-index: 76; display: grid; place-items: center; background: #000000a6; opacity: 0; transition: opacity .18s ease; }
+#bug.on { opacity: 1; }
+#bug.hidden { display: none; }
+body.bug-on .hints { z-index: 78; }
+body.bug-on.kbd-on .hints { z-index: 82; }
+#bug .bug-box { width: min(92vw, max(460px, calc(var(--u) * 860)), 96vh); padding: max(18px, calc(var(--u) * 30)); border-radius: 14px; background: #17191c; box-shadow: 0 20px 60px #000a; }
+#bug h3 { margin: 0 0 max(10px, calc(var(--u) * 18)); font: 700 max(20px, calc(var(--u) * 30))/1.2 'Segoe UI Variable Display', 'Segoe UI', sans-serif; }
+#bug img { display: block; width: 100%; max-height: 48vh; object-fit: contain; border-radius: 10px; background: #0b0c0e; }
+#bug .bug-text { display: block; width: 100%; margin-top: max(10px, calc(var(--u) * 18)); padding: max(10px, calc(var(--u) * 16)); border: 2px solid #ffffff26; border-radius: 10px; background: #0b0c0e; text-align: left; font-size: max(14px, calc(var(--u) * 21)); overflow-wrap: anywhere; max-height: 5.2em; overflow: auto; cursor: text; }
+#bug .bug-text.blank { color: #a9adb5; }
+#bug p { margin: max(8px, calc(var(--u) * 14)) 0 0; font-size: max(12px, calc(var(--u) * 17)); color: #a9adb5; }
+#bug .bug-btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: max(10px, calc(var(--u) * 18)); }
+#bug .btn:disabled { opacity: .5; }
+
+/* ---------- QR code Wi-Fi (wifi.js, wifi-qr.js) ---------- */
+#qr { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: #000000a6; opacity: 0; transition: opacity .18s ease; }
+#qr.on { opacity: 1; }
+#qr.hidden { display: none; }
+body.qr-on .hints { z-index: 82; }
+#qr .qr-box { width: min(92vw, max(520px, calc(var(--u) * 900)), 110vh); box-sizing: border-box; padding: max(20px, calc(var(--u) * 34)); border-radius: 14px; background: #17191c; box-shadow: 0 20px 60px #000a; }
+#qr h3 { margin: 0 0 max(12px, calc(var(--u) * 20)); font: 700 max(20px, calc(var(--u) * 30))/1.2 'Segoe UI Variable Display', 'Segoe UI', sans-serif; }
+#qr .qr-view { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #0b0c0e; }
+#qr video { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; }
+#qr.live video { opacity: 1; }
+#qr video.mirror { transform: scaleX(-1); }
+#qr .qr-frame { position: absolute; left: 50%; top: 50%; height: 72%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 3px solid #fff; border-radius: 18px; box-shadow: 0 0 0 100vmax #0000006b; opacity: 0; }
+#qr.live .qr-frame { opacity: 1; }
+#qr p { margin: max(12px, calc(var(--u) * 20)) 0 0; min-height: 1.3em; text-align: center; font-size: max(15px, calc(var(--u) * 22)); color: #d5d8de; }
+#qr p.bad { color: #ff9aa8; }
+
 /* ---------- Étape Wi-Fi de l'installation (Game Launcher --wifi-setup) : seulement la page Wi-Fi ---------- */
 body.wifi-setup #menu.setpage { padding-left: max(28px, calc(var(--u) * 70)); align-items: center; }
 body.wifi-setup #menu.setpage #set-nav { display: none; }

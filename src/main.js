@@ -2803,7 +2803,7 @@ function checkUpdates() {
 const bluetooth = isMac ? null : require('./bluetooth');
 const fromWin = (event) => event.sender === win?.webContents;
 // Boutique (catalogue Google Drive) : téléchargement et installation des jeux
-require('./shop')({ app, ipcMain, send, fromWin, getLibrary: () => library, saveLibrary, pickPath, drives: () => files.drives(), discInfo,
+const shop = require('./shop')({ app, ipcMain, send, fromWin, getLibrary: () => library, saveLibrary, pickPath, drives: () => files.drives(), discInfo,
   // jaquette de la boutique par SteamGridDB (si la clé est réglée) : jeux PC et Switch, sans image dans le catalogue
   sgdbLookup: async (name, platform) => {
     if (!sgdbKey()) return null;
@@ -2811,6 +2811,7 @@ require('./shop')({ app, ipcMain, send, fromWin, getLibrary: () => library, save
     return { cover: art.covers[0]?.url, hero: art.heroes[0]?.url };
   },
   refreshShelf: () => send('art:updated', library.games) });
+require('./bug')({ ipcMain, fromWin, serverCall: shop.serverCall }); // signaler un bug
 require('./videos')({ app, ipcMain, send, fromWin, getLibrary: () => library, saveLibrary });
 ipcMain.handle('bt:scan', (event) => (bluetooth && fromWin(event) ? bluetooth.scan() : { radio: 'unsupported', found: [], paired: [] }));
 ipcMain.handle('bt:pair', (event, id) => (bluetooth && fromWin(event) ? bluetooth.pair(String(id)) : { ok: false }));
@@ -2821,7 +2822,14 @@ ipcMain.handle('bt:settings', (event) => fromWin(event) && shell.openExternal(is
 const wifi = isMac ? null : require('./wifi');
 const noWifi = { adapter: false, radio: 'none', networks: [], connected: null, internet: 'none' };
 ipcMain.handle('wifi:status', (event) => (wifi && fromWin(event) ? wifi.status() : noWifi));
-ipcMain.handle('wifi:connect', (event, ssid, password) => (wifi && fromWin(event) ? wifi.connect(String(ssid), password == null ? null : String(password)) : { ok: false }));
+ipcMain.handle('wifi:connect', (event, ssid, password, hidden) => (wifi && fromWin(event) ? wifi.connect(String(ssid), password == null ? null : String(password), !!hidden) : { ok: false }));
+// caméra (QR code Wi-Fi) : accès donné par Windows à ce compte ; allow = l'autoriser
+ipcMain.handle('wifi:camera', async (event, allow) => {
+  if (!wifi || !fromWin(event)) return { ok: false };
+  const { systemPreferences } = require('electron');
+  if (allow) await wifi.allowCamera();
+  return { ok: systemPreferences.getMediaAccessStatus('camera') !== 'denied' };
+});
 ipcMain.handle('wifi:disconnect', (event) => (wifi && fromWin(event) ? wifi.disconnect() : { ok: false }));
 ipcMain.handle('wifi:forget', (event, ssid) => (wifi && fromWin(event) ? wifi.forget(String(ssid)) : { ok: false }));
 ipcMain.handle('wifi:on', (event) => (wifi && fromWin(event) ? wifi.radioOn() : { ok: false }));
