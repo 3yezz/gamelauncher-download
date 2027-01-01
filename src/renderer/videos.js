@@ -127,6 +127,9 @@ async function vidOpenDetail(id) {
         if (d.seasons) vid.seasons = d.seasons;
         if (d.description) vid.description = d.description;
         if (d.banner) vid.banner = d.banner;
+        if (d.genres) vid.genres = d.genres;
+        if (d.rating) vid.rating = d.rating;
+        if (d.cast) vid.cast = d.cast;
       } else if (d?.error) vid._error = d.error;
     } catch (e) { vid._error = cleanErr(e); }
     vid._loading = false;
@@ -155,8 +158,9 @@ function renderVidDetail() {
     <div class="dt-over">
       <div class="dt-cover" style="--img:url('${esc(vid.poster)}')"></div>
       <h1>${esc(vid.title)}</h1>
-      <p class="vd-meta">${esc([vid.category, vid.year, seasons.length > 1 ? `${seasons.length} ${I18N.t('saisons')}` : '', fmtDuration(vid.duration)].filter(Boolean).join(' · '))}</p>
+      <p class="vd-meta">${esc([vid.year, vid.rating ? `★ ${vid.rating}` : '', (vid.genres && vid.genres.length ? vid.genres.join(', ') : vid.category), seasons.length > 1 ? `${seasons.length} ${I18N.t('saisons')}` : '', fmtDuration(vid.duration)].filter(Boolean).join(' · '))}</p>
       ${vid.description ? `<p class="vd-desc">${esc(vid.description)}</p>` : ''}
+      ${(vid.cast && vid.cast.length) ? `<p class="vd-cast">${esc(I18N.t('Avec'))} ${esc(vid.cast.map((c) => c.name).filter(Boolean).slice(0, 8).join(', '))}</p>` : ''}
       <div class="vd-actions">${eps.length
         ? `<button class="btn primary vd-play" data-k="play">${ico('play')} ${esc(label)}</button>`
         : vid._loading
@@ -165,7 +169,7 @@ function renderVidDetail() {
       ${eps.length > 1 ? `
         ${seasons.length > 1 ? `<div class="vd-seasons">${seasons.map((s) => `<button class="vd-season${s === cur ? ' on' : ''}" data-k="season:${s}">${esc(I18N.t('Saison'))} ${s}</button>`).join('')}</div>` : ''}
         <h3 class="vd-eph">${seasonEps.length} ${esc(I18N.t('épisodes'))}</h3>
-        <div class="vd-eplist">${seasonEps.map(({ ep, i }) => `<button class="vd-ep" data-k="ep:${i}">${ep.poster ? `<span class="vd-epimg" style="--img:url('${esc(ep.poster)}')">${bar(i)}</span>` : `<span class="vd-epnum">${ep.number || i + 1}${bar(i)}</span>`}<span class="vd-eptxt"><b>${esc(epLabel(ep, i))}</b><small>${esc(fmtDuration(ep.duration))}</small></span></button>`).join('')}</div>` : ''}
+        <div class="vd-eplist">${seasonEps.map(({ ep, i }) => `<button class="vd-ep" data-k="ep:${i}">${ep.poster ? `<span class="vd-epimg" style="--img:url('${esc(ep.poster)}')">${bar(i)}</span>` : `<span class="vd-epnum">${ep.number || i + 1}${bar(i)}</span>`}<span class="vd-eptxt"><b>${esc(epLabel(ep, i))}</b>${ep.description ? `<small class="vd-epdesc">${esc(ep.description)}</small>` : (ep.duration ? `<small>${esc(fmtDuration(ep.duration))}</small>` : '')}</span></button>`).join('')}</div>` : ''}
     </div>
   </div>`;
   vidFocusEl(false);

@@ -99,6 +99,7 @@ module.exports = function videos({ app, ipcMain, send, fromWin, getLibrary, save
           season: Number(e.season) || 1,
           number: Number(e.number) || 0,
           title: String(e.title || ''),
+          description: String(e.description || ''),
           poster: String(e.poster || ''),
           duration: Number(e.duration) || 0,
           url: playable(e.url),
@@ -109,6 +110,9 @@ module.exports = function videos({ app, ipcMain, send, fromWin, getLibrary, save
         episodes,
         description: String(raw.description || ''),
         banner: String(raw.banner || raw.poster || ''),
+        genres: Array.isArray(raw.genres) ? raw.genres.map(String) : [],
+        rating: String(raw.rating || ''),
+        cast: Array.isArray(raw.cast) ? raw.cast.map((c) => ({ name: String(c.name || ''), character: String(c.character || ''), photo: String(c.photo || '') })) : [],
       };
     } catch (e) {
       return { error: e instanceof AccessError ? e.message : (e?.message || 'erreur'), episodes: [] };
