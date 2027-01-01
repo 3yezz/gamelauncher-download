@@ -407,14 +407,32 @@ const DO = {
   add: () => openMenu('add'),
   shuffle: () => { setZone('games'); shuffle(); },
 };
+function forceCloseOverlay() {
+  if (!S.overlay) return;
+  const o = S.overlay;
+  if (o === 'search') { closeSearch(false); return; }
+  if (o === 'consoles') { S.cons = null; S.overlay = null; document.body.classList.remove('consoles-on'); $('#consoles').classList.add('hidden'); renderTabs(); }
+  if (o === 'shop') { S.shop = null; S.overlay = null; clearInterval(typeof shopTimer !== 'undefined' ? shopTimer : 0); document.body.classList.remove('shop-on'); $('#shop').classList.add('hidden'); }
+  if (o === 'videos') { S.vid = null; S.overlay = null; clearInterval(typeof vidTimer !== 'undefined' ? vidTimer : 0); document.body.classList.remove('vid-on'); $('#videos').classList.add('hidden'); }
+  if (o === 'recap') { if (typeof clearRecap === 'function') clearRecap(); S.overlay = null; document.body.classList.remove('recap-on'); $('#recap').classList.add('hidden'); $('#rc-player').innerHTML = ''; }
+  updateUI();
+}
+const TOPNAV_ACTIONS = new Set(['lib', 'cloud', 'consoles', 'shop', 'videos', 'recap', 'web', 'search', 'refresh', 'menu']);
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-do]');
-  if (!b || S.mode !== 'shelf' || S.busy || (S.overlay && S.overlay !== 'search')) return;
-  if (S.overlay === 'search') {
-    closeSearch(b.dataset.do === 'search');
-    if (b.dataset.do === 'search') return;
+  if (!b || S.busy) return;
+  const act = b.dataset.do;
+  if (S.overlay && S.overlay !== 'search' && TOPNAV_ACTIONS.has(act)) {
+    const was = S.overlay;
+    forceCloseOverlay();
+    if (act === was) return;
   }
-  DO[b.dataset.do]();
+  if (S.mode !== 'shelf' && !TOPNAV_ACTIONS.has(act)) return;
+  if (S.overlay === 'search') {
+    closeSearch(act === 'search');
+    if (act === 'search') return;
+  }
+  DO[act]();
 });
 
 // ----- Image de fond de l'accueil -----
@@ -2466,8 +2484,9 @@ function renderTabs() {
 }
 $('#tabs').addEventListener('click', (e) => {
   const t = e.target.closest('[data-tab]');
-  if (!t || S.mode !== 'shelf' || S.busy || (S.overlay && S.overlay !== 'search')) return;
-  if (S.overlay === 'search') closeSearch(false);
+  if (!t || S.busy) return;
+  if (S.overlay) forceCloseOverlay();
+  if (S.mode !== 'shelf') return;
   goTab(TABS[+t.dataset.tab].id);
 });
 

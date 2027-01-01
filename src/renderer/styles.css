@@ -262,7 +262,7 @@ body.inspecting #focus { pointer-events: auto; }
 
 /* ---------- Accueil : barre du haut et cartes ---------- */
 .topbar {
-  position: fixed; z-index: 3; top: max(42px, calc(var(--u) * 84)); left: calc(var(--u) * 104); right: calc(var(--u) * 104); height: max(38px, calc(var(--u) * 60));
+  position: fixed; z-index: 48; top: max(42px, calc(var(--u) * 84)); left: calc(var(--u) * 104); right: calc(var(--u) * 104); height: max(38px, calc(var(--u) * 60));
   display: flex; align-items: center; justify-content: center; text-shadow: 0 1px 6px #000a;
 }
 .topbar button, .side button { border: 0; cursor: pointer; color: #fff; display: grid; place-items: center; -webkit-app-region: no-drag; }
@@ -303,7 +303,11 @@ body.inspecting #focus { pointer-events: auto; }
 .c2 { background: linear-gradient(120deg, #14624f, #0f3a48 55%, #0c1c33); }
 .c3 { background: linear-gradient(120deg, #127a1b, #0c5414); }
 .c4 { background: linear-gradient(120deg, #7c1124, #57101b); }
-body:not(.home) :is(.topbar, .cards), body.home :is(.side, .section) { display: none; }
+body:not(.home) .cards, body.home :is(.side, .section) { display: none; }
+body:not(.home) .topbar .brand, body:not(.home) .topbar .status { display: none; }
+body:is(.consoles-on, .shop-on, .vid-on, .recap-on, .sheet-on) .topbar .brand { display: none; }
+body:is(.consoles-on, .shop-on, .vid-on, .recap-on, .sheet-on) .topbar { top: max(14px, calc(var(--u) * 28)); }
+body.launch-on .topbar { display: none; }
 .refreshing [data-do="refresh"] .svg-ico { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -617,7 +621,7 @@ body.consoles-on {
   --cs-left: max(68px, calc(var(--u) * 150));
   --cs-gap: calc(var(--u) * 40);
 }
-body.consoles-on :is(#stage, #empty, .topbar, .cards, .hero, .shade) { display: none; }
+body.consoles-on :is(#stage, #empty, .cards, .hero, .shade) { display: none; }
 body.consoles-on #tabs { display: flex; z-index: 44; }
 body.consoles-on #section, body.consoles-on #caption { display: block; }
 body.consoles-on #section { top: max(38px, calc(var(--u) * 54)); }
