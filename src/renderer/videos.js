@@ -142,12 +142,12 @@ function renderVideos() {
   if (v.access && !v.loading) {
     const refused = v.access.status === 'refuse';
     body = `<div class="sh-empty"><i>${ico(refused ? 'close' : 'film')}</i><h2>${esc(I18N.t(refused ? 'Accès aux vidéos refusé' : 'Accès aux vidéos en attente'))}</h2>
-      <p>${esc(I18N.t(refused ? 'Le propriétaire a refusé cette installation.' : 'Donne ce code au propriétaire pour qu'il autorise cette installation :'))}</p>
+      <p>${esc(I18N.t(refused ? 'Le propriétaire a refusé cette installation.' : "Donne ce code au propriétaire pour qu'il autorise cette installation :"))}</p>
       <p class="sh-code">${esc(v.access.id)}</p>
       <button class="btn primary" data-k="recheck">${glyph('A')} ${esc(I18N.t('Vérifier de nouveau'))}</button></div>`;
   } else if (!v.server && !v.loading) {
     body = `<div class="sh-empty"><i>${ico('film')}</i><h2>${esc(I18N.t('Aucun serveur vidéo'))}</h2>
-      <p>${esc(I18N.t('Ajoute l'adresse du serveur vidéo dans les paramètres.'))}</p>
+      <p>${esc(I18N.t("Ajoute l'adresse du serveur vidéo dans les paramètres."))}</p>
       <button class="btn primary" data-k="url">${glyph('A')} ${esc(I18N.t('Configurer le serveur'))}</button></div>`;
   } else if (!v.videos.length) {
     body = `<div class="sh-empty"><i>${ico('film')}</i><h2>${v.loading ? I18N.t('Chargement…') : I18N.t('Aucune vidéo')}</h2><p>${esc(v.error || '')}</p>
