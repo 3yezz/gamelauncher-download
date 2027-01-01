@@ -304,9 +304,11 @@ body.inspecting #focus { pointer-events: auto; }
 .c3 { background: linear-gradient(120deg, #127a1b, #0c5414); }
 .c4 { background: linear-gradient(120deg, #7c1124, #57101b); }
 body:not(.home) .cards, body.home :is(.side, .section) { display: none; }
+body:not(.home) .topbar { top: max(10px, calc(var(--u) * 18)); left: calc(max(68px, var(--u) * 150) + var(--u) * 40); right: calc(var(--u) * 50); }
 body:not(.home) .topbar .brand, body:not(.home) .topbar .status { display: none; }
-body:is(.consoles-on, .shop-on, .vid-on, .recap-on, .sheet-on) .topbar .brand { display: none; }
-body:is(.consoles-on, .shop-on, .vid-on, .recap-on, .sheet-on) .topbar { top: max(14px, calc(var(--u) * 28)); }
+body:is(.consoles-on, .shop-on, .vid-on, .recap-on, .sheet-on) .topbar { top: max(10px, calc(var(--u) * 18)); left: calc(var(--u) * 104); }
+body:is(.consoles-on, .shop-on, .vid-on, .recap-on, .sheet-on) .topbar .brand,
+body:is(.consoles-on, .shop-on, .vid-on, .recap-on, .sheet-on) .topbar .status { display: none; }
 body.launch-on .topbar { display: none; }
 .refreshing [data-do="refresh"] .svg-ico { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -357,7 +359,7 @@ body.inspecting .caption { left: 0; right: 0; bottom: 70px; text-align: center; 
 
 /* ---------- Recherche ---------- */
 .search {
-  position: fixed; top: 46px; left: 50%; transform: translateX(-50%); z-index: 40;
+  position: fixed; top: 46px; left: 50%; transform: translateX(-50%); z-index: 49;
   width: min(460px, calc(100% - 32px)); -webkit-app-region: no-drag;
 }
 .search-bar {
@@ -374,7 +376,7 @@ body.inspecting .caption { left: 0; right: 0; bottom: 70px; text-align: center; 
 #search-count { font-size: 12px; opacity: .7; white-space: nowrap; }
 /* clavier virtuel (manette) */
 .osk {
-  position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 40;
+  position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 49;
   display: grid; grid-template-columns: repeat(10, 52px); gap: 6px; padding: 12px; border-radius: 16px;
   background: #0c0c10eb; backdrop-filter: blur(16px); border: 1px solid #ffffff18; box-shadow: 0 16px 40px #000a;
 }
