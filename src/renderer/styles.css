@@ -1116,8 +1116,9 @@ body.vid-on .hints { z-index: 46; }
 .vd-main { background: radial-gradient(ellipse at 85% -20%, #2a1b5aaa, transparent 55%), radial-gradient(ellipse at 10% 120%, #1b1a3a88, transparent 60%), #0e1116; }
 .vd-row2 { grid-template-columns: calc(var(--u) * 210) 1fr !important; }
 .vd-grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 300), 1fr)); }
+.vd-sentinel { width: 100%; height: 1px; }
 .vd-card { flex: none; display: flex; flex-direction: column; gap: calc(var(--u) * 6); width: calc(var(--u) * 300); border: 0; padding: 0 0 calc(var(--u) * 12); border-radius: calc(var(--u) * 10); background: #181d25; color: #fff; text-align: left; overflow: hidden; transition: transform .15s, box-shadow .15s; }
-.vd-cover { display: block; width: 100%; aspect-ratio: 16 / 9; background: #232a35 var(--img) center / cover no-repeat; }
+.vd-cover { --img: none; display: block; width: 100%; aspect-ratio: 16 / 9; background: #232a35 var(--img) center / cover no-repeat; }
 .vd-card b { padding: calc(var(--u) * 6) calc(var(--u) * 14) 0; font-size: max(13px, calc(var(--u) * 19)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vd-card small { padding: 0 calc(var(--u) * 14); color: #9aa1ab; font-size: max(11px, calc(var(--u) * 16)); }
 .vd-noimg { display: flex; flex-direction: column; justify-content: flex-end; gap: calc(var(--u) * 8); height: 100%; box-sizing: border-box; padding: 12%;
@@ -1126,7 +1127,7 @@ body.vid-on .hints { z-index: 46; }
 .vd-noimg small { color: #a9adb5; font-size: max(11px, calc(var(--u) * 16)); text-transform: uppercase; letter-spacing: .08em; }
 .vd-collage { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 10); padding: calc(var(--u) * 14); border-radius: calc(var(--u) * 12); background: #262c37; aspect-ratio: 16 / 9; box-sizing: border-box; }
 .vd-collage.n1 { grid-template-columns: 1fr; }
-.vd-cc { border-radius: calc(var(--u) * 6); background: #1a1f27 var(--img) center / cover no-repeat; min-height: 0; overflow: hidden; }
+.vd-cc { --img: none; border-radius: calc(var(--u) * 6); background: #1a1f27 var(--img) center / cover no-repeat; min-height: 0; overflow: hidden; }
 .vd-collage.n1 .vd-cc, .vd-collage.n2 .vd-cc { grid-row: span 2; }
 .vd-grid .vd-card { width: auto; }
 .videos .sh-empty { margin-top: 14vh; }

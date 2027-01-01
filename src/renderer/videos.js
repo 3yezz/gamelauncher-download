@@ -26,7 +26,31 @@ async function openVideos() {
   sfx.select();
   renderVideos();
   updateUI();
+  // Re-vérifie l'autorisation en continu : si l'appareil est bloqué côté serveur
+  // PENDANT que la page est ouverte, on bascule sur l'écran d'accès sans attendre
+  // une navigation (et on coupe une lecture en cours).
+  clearInterval(vidAccessTimer);
+  vidAccessTimer = setInterval(() => { if (S.overlay === 'videos' && S.vid) vidVerifyOrBlock(); }, 12000);
+  if (!(await vidVerifyOrBlock())) return;  // autorisation revérifiée à l'ouverture
   await loadVideos(false);
+}
+let vidAccessTimer = null;
+// Revérifie l'autorisation de l'appareil à CHAQUE ouverture de page et lancement
+// de vidéo : si l'appareil a été bloqué/refusé côté serveur, on coupe tout de
+// suite (écran d'accès, catalogue vidé, lecteur arrêté) sans attendre un
+// rechargement complet du catalogue. Échoue ouvert si la vérif est impossible.
+async function vidVerifyOrBlock() {
+  if (!S.vid) return false;
+  let a = null;
+  try { a = await api.videosVerify(); } catch {}
+  if (a && a.ok === false) {
+    if (S.vid.player) vidStop();
+    Object.assign(S.vid, { access: { status: a.status, id: a.id || '' }, videos: [], detail: null, picker: null, view: 'home', loading: false, k: 'recheck' });
+    if (S.overlay === 'videos') { renderVideos(); updateUI(); }
+    return false;
+  }
+  if (S.vid.access) S.vid.access = null; // autorisé de nouveau : on lève un éventuel blocage affiché
+  return true;
 }
 async function loadVideos(force) {
   const v = S.vid;
@@ -48,13 +72,19 @@ function closeVideos() {
   S.vid = null;
   S.overlay = null;
   clearInterval(vidTimer);
+  clearInterval(vidAccessTimer);
+  if (vidIO) { vidIO.disconnect(); vidIO = null; }
+  if (vidImgIO) { vidImgIO.disconnect(); vidImgIO = null; }
   document.body.classList.remove('vid-on');
   $('#videos').classList.add('hidden');
   sfx.back();
   updateUI();
 }
 
-const vidCover = (v, cls = 'vd-cover') => `<span class="${cls}" style="--img:url('${esc(v.poster)}')">${v.poster ? '' : `<span class="vd-noimg"><b>${esc(v.title)}</b><small>${esc(v.category || '')}</small></span>`}</span>`;
+// Image posée en différé (data-bg) : le poster n'est chargé que lorsque la carte
+// approche de l'écran (vidLazyImages) — sinon l'accueil charge ~700 images d'un
+// coup et l'app saccade.
+const vidCover = (v, cls = 'vd-cover') => `<span class="${cls}"${v.poster ? ` data-bg="${esc(v.poster)}"` : ''}>${v.poster ? '' : `<span class="vd-noimg"><b>${esc(v.title)}</b><small>${esc(v.category || '')}</small></span>`}</span>`;
 const vidCard = (v, row) => `<button class="vd-card" data-k="v:${esc(v.id)}:${row}" data-id="${esc(v.id)}">${vidCover(v)}${v.versions && v.versions.length > 1 ? `<span class="vd-badge">${v.versions.length} ${esc(I18N.t('versions'))}</span>` : ''}<b>${esc(v.title)}</b><small>${esc([v.category, v.year, fmtDuration(v.duration)].filter(Boolean).join(' · '))}</small></button>`;
 const vidCollage = (list) => `<span class="vd-collage n${Math.min(4, list.length)}">${list.slice(0, 4).map((v) => vidCover(v, 'vd-cc')).join('')}</span>`;
 
@@ -151,10 +181,18 @@ function renderVidHome() {
 
 function renderVidGrid() {
   const v = S.vid, list = vidViewList(v.view);
+  // Compteur d'affichage borné, réinitialisé quand on change de vue/recherche,
+  // puis augmenté par vidLoadMore au scroll.
+  const gridKey = v.view + '|' + (v.q || '');
+  if (v._shownKey !== gridKey) { v._shownKey = gridKey; v.shown = 0; }
+  if (!v.shown || v.shown > list.length) v.shown = Math.min(VID_PAGE, list.length);
+  const shown = v.shown;
   const title = v.view === 'search' ? (v.q ? I18N.t(`Rechercher « ${v.q} »`) : I18N.t('Rechercher')) : I18N.t(v.view === 'all' ? 'Tout' : v.view);
   const empty = v.view === 'search' ? 'Aucune vidéo ne correspond à cette recherche.' : 'Aucune vidéo.';
+  const cards = list.slice(0, shown).map((x) => vidCard(x, 'grid')).join('');
+  const sentinel = shown < list.length ? '<div class="vd-sentinel" aria-hidden="true"></div>' : '';
   return `<h2 class="bt-title">${esc(title)}${v.view === 'search' ? ` <button class="bt-chip" data-k="search">${ico('search')} ${esc(I18N.t('Modifier'))}</button>` : ''}</h2>
-    ${list.length ? `<div class="bt-grid vd-grid">${list.map((x) => vidCard(x, 'grid')).join('')}</div>` : `<p class="bt-none">${esc(I18N.t(empty))}</p>`}`;
+    ${list.length ? `<div class="bt-grid vd-grid">${cards}</div>${sentinel}` : `<p class="bt-none">${esc(I18N.t(empty))}</p>`}`;
 }
 
 async function vidOpenDetail(id, verId) {
@@ -192,9 +230,13 @@ async function vidOpenDetail(id, verId) {
         if (d.genres) vid.genres = d.genres;
         if (d.rating) vid.rating = d.rating;
         if (d.cast) vid.cast = d.cast;
+        // N'est considéré « chargé » qu'en cas de SUCCÈS : sinon un échec
+        // passager (502/timeout) figerait la version à 0 épisode, car rouvrir
+        // la même version ne re-tenterait pas (garde _loadedVer !== epId).
+        vid._loadedVer = epId;
       } else if (d?.error) vid._error = d.error;
     } catch (e) { vid._error = cleanErr(e); }
-    vid._loading = false; vid._loadedVer = epId;
+    vid._loading = false;
     if (S.vid?.detail?.id === id && !S.vid.player) { renderVideos(); updateUI(); }
   }
 }
@@ -276,9 +318,12 @@ const vidClock = (s) => {
   return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`;
 };
 
-function vidPlay(i) {
+async function vidPlay(i) {
   const vid = vidGame(S.vid.detail.id), ep = vid?.episodes[i];
   if (!ep) return;
+  // Autorisation revérifiée à chaque lancement : si bloqué, l'écran d'accès
+  // s'affiche et on n'ouvre pas le lecteur.
+  if (!(await vidVerifyOrBlock())) return;
   vidStop();
   clearInterval(vidTimer);
   const many = vid.episodes.length > 1;
@@ -323,16 +368,27 @@ function vidPlay(i) {
   // HLS (séries/anime en ligne, .m3u8) via hls.js comme le site ; sinon lecture
   // native (mp4 direct des films et séries locales).
   if (/\.m3u8(\?|$)/i.test(ep.url) && window.Hls && window.Hls.isSupported()) {
-    // La clé est portée en en-tête sur CHAQUE requête hls.js (playlist ET
-    // segments) : les URLs de segments issues du manifeste n'ont pas ?key=,
-    // donc sans cet en-tête le garde drama les refuserait.
+    // La clé catalogue doit accompagner CHAQUE requête (manifeste, sous-playlists
+    // /api/embed-proxy, segments) : sans elle le garde drama répond 401. hls.js
+    // récent charge via fetch, donc `xhrSetup` (en-tête x-api-key) est IGNORÉ ;
+    // on porte donc la clé DANS l'URL de chaque requête via un loader maison.
+    // Marche sans compte ni cookie, exactement comme le lecteur de drama.
     const km = ep.url.match(/[?&]key=([^&]+)/);
     const apiKey = km ? decodeURIComponent(km[1]) : '';
-    const hls = p.hls = new window.Hls({
-      maxBufferLength: 30,
-      xhrSetup: (xhr) => { if (apiKey) { try { xhr.setRequestHeader('x-api-key', apiKey); } catch {} } },
+    class KeyLoader extends window.Hls.DefaultConfig.loader {
+      load(context, config, callbacks) {
+        try { if (apiKey && context && context.url && !/[?&]key=/.test(context.url)) context.url += (context.url.indexOf('?') >= 0 ? '&' : '?') + 'key=' + encodeURIComponent(apiKey); } catch {}
+        super.load(context, config, callbacks);
+      }
+    }
+    const hls = p.hls = new window.Hls({ maxBufferLength: 30, loader: KeyLoader });
+    hls.on(window.Hls.Events.ERROR, (_, data) => {
+      if (!data || !data.fatal || S.vid?.player !== p) return;
+      // Reprise comme le lecteur de drama avant d'abandonner.
+      if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
+      else if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+      else say(I18N.t('Lecture impossible : vidéo introuvable ou format non pris en charge.'));
     });
-    hls.on(window.Hls.Events.ERROR, (_, data) => { if (S.vid?.player === p && data && data.fatal) say(I18N.t('Lecture impossible : vidéo introuvable ou format non pris en charge.')); });
     hls.loadSource(ep.url);
     hls.attachMedia(el);
   } else {
@@ -398,19 +454,69 @@ function vidPlayerMove(btn) {
 }
 
 let vidTimer = null;
+// Pagination au scroll de la grille : on n'affiche d'abord que VID_PAGE cartes
+// (sinon rendre les ~6800 titres d'un coup gèle l'UI ~1 s), puis on AJOUTE les
+// suivantes au fil du défilement via un IntersectionObserver — sans re-rendre
+// toute la grille, donc sans à-coup.
+const VID_PAGE = 120;
+let vidIO = null;
+function vidLoadMore() {
+  const v = S.vid;
+  if (!v || v.detail || v.picker || v.view === 'home') return;
+  const list = vidViewList(v.view);
+  const shown = v.shown || 0;
+  if (shown >= list.length) { if (vidIO) { vidIO.disconnect(); vidIO = null; } const s = $('#videos .vd-sentinel'); if (s) s.remove(); return; }
+  const next = list.slice(shown, shown + VID_PAGE);
+  v.shown = shown + next.length;
+  const grid = $('#videos .vd-grid');
+  if (grid) grid.insertAdjacentHTML('beforeend', next.map((x) => vidCard(x, 'grid')).join(''));
+  vidLazyImages(); // observe les posters des cartes ajoutées
+  if (v.shown >= list.length) { if (vidIO) { vidIO.disconnect(); vidIO = null; } const s = $('#videos .vd-sentinel'); if (s) s.remove(); }
+}
+function vidSetupScroll() {
+  if (vidIO) { vidIO.disconnect(); vidIO = null; }
+  const sentinel = $('#videos .vd-sentinel');
+  const root = $('#videos .bt-main');
+  if (!sentinel || !root) return;
+  vidIO = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) vidLoadMore(); }, { root, rootMargin: '600px 0px' });
+  vidIO.observe(sentinel);
+}
+// Chargement paresseux des images : pose le poster (--img) seulement quand la
+// carte entre (presque) dans la vue. À rappeler après chaque rendu/ajout.
+let vidImgIO = null;
+function vidLazyImages() {
+  const root = $('#videos');
+  if (!root) return;
+  if (!vidImgIO) {
+    vidImgIO = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        const el = e.target, bg = el.dataset.bg;
+        if (bg) { el.style.setProperty('--img', `url('${bg}')`); el.removeAttribute('data-bg'); }
+        vidImgIO.unobserve(el);
+      }
+    }, { rootMargin: '400px' });
+  }
+  root.querySelectorAll('[data-bg]').forEach((el) => vidImgIO.observe(el));
+}
 function renderVideos() {
   const v = S.vid;
   if (!v || v.player) return;
   const el = $('#videos');
+  if (vidIO) { vidIO.disconnect(); vidIO = null; } // réattaché plus bas si grille
   if (v.picker) return renderVidPicker();
   if (v.detail) return renderVidDetail();
   v.view = v.view || 'home';
 
   let body;
   if (v.access && !v.loading) {
-    const refused = v.access.status === 'refuse';
-    body = `<div class="sh-empty"><i>${ico(refused ? 'close' : 'film')}</i><h2>${esc(I18N.t(refused ? 'Accès aux vidéos refusé' : 'Accès aux vidéos en attente'))}</h2>
-      <p>${esc(I18N.t(refused ? 'Le propriétaire a refusé cette installation.' : "Donne ce code au propriétaire pour qu'il autorise cette installation :"))}</p>
+    const st = v.access.status, blocked = st === 'bloque', refused = st === 'refuse';
+    const title = blocked ? 'Accès aux vidéos bloqué' : refused ? 'Accès aux vidéos refusé' : 'Accès aux vidéos en attente';
+    const msg = blocked ? 'Le propriétaire a bloqué cette installation.'
+      : refused ? 'Le propriétaire a refusé cette installation.'
+        : "Donne ce code au propriétaire pour qu'il autorise cette installation :";
+    body = `<div class="sh-empty"><i>${ico(blocked || refused ? 'close' : 'film')}</i><h2>${esc(I18N.t(title))}</h2>
+      <p>${esc(I18N.t(msg))}</p>
       <p class="sh-code">${esc(v.access.id)}</p>
       <button class="btn primary" data-k="recheck">${glyph('A')} ${esc(I18N.t('Vérifier de nouveau'))}</button></div>`;
   } else if (!v.server && !v.loading) {
@@ -426,6 +532,8 @@ function renderVideos() {
   const els = [...el.querySelectorAll('[data-k]')];
   if (!els.some((e) => e.dataset.k === v.k)) v.k = (els.find((e) => !e.dataset.k.startsWith('r:')) || els[0])?.dataset.k || null;
   vidFocusEl(false);
+  if ($('#videos .vd-sentinel')) vidSetupScroll(); // pagination au scroll si grille
+  vidLazyImages(); // posters chargés seulement quand visibles
   clearInterval(vidTimer);
   vidTimer = setInterval(() => {
     const s = S.vid;

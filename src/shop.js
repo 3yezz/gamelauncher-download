@@ -271,9 +271,21 @@ module.exports = Object.assign(function shop({ app, ipcMain, send, fromWin, getL
     }
     const abc = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', pick = () => Array.from(crypto.randomBytes(4), (b) => abc[b % 32]).join('');
     const j = { id: `GL-${pick()}-${pick()}`, secret: crypto.randomBytes(32).toString('hex'), created: new Date().toISOString() };
+    const data = JSON.stringify(j, null, 2), valid = (k) => /^GL-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(k.id) && /^[a-f0-9]{64}$/.test(k.secret);
     for (const f of files) {
-      try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(j, null, 2), { flag: 'wx' }); return (ident = j); }
-      catch (e) { if (e.code === 'EEXIST') { try { const k = JSON.parse(fs.readFileSync(f, 'utf8')); if (k.id && k.secret) return (ident = k); } catch {} } }
+      try {
+        fs.mkdirSync(path.dirname(f), { recursive: true });
+        try { fs.writeFileSync(f, data, { flag: 'wx' }); }
+        catch (e) {
+          if (e.code !== 'EEXIST') throw e;
+          // Fichier déjà présent : s'il est VALIDE (écrit par une autre instance) on le
+          // garde ; s'il est VIDE/CORROMPU on l'ÉCRASE, sinon le flag 'wx' empêcherait
+          // d'écrire et l'app referait un code jetable à chaque lancement → perte de l'autorisation.
+          try { const k = JSON.parse(fs.readFileSync(f, 'utf8')); if (valid(k)) return (ident = k); } catch {}
+          fs.writeFileSync(f, data);
+        }
+        return (ident = j);
+      } catch {}
     }
     return (ident = j); // aucun dossier modifiable : code valable jusqu'à la fermeture
   }

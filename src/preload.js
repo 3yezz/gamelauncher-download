@@ -116,6 +116,7 @@ contextBridge.exposeInMainWorld('launcher', {
   videosDetail: (id) => ipcRenderer.invoke('videos:detail', id),
   videosSetServer: (url) => ipcRenderer.invoke('videos:setServer', url),
   videosAccess: () => ipcRenderer.invoke('videos:access'),
+  videosVerify: () => ipcRenderer.invoke('videos:verify'),
   shopInstall: (id, dir) => ipcRenderer.invoke('shop:install', id, dir),
   shopCancel: (id) => ipcRenderer.invoke('shop:cancel', id),
   shopUninstall: (id) => ipcRenderer.invoke('shop:uninstall', id),

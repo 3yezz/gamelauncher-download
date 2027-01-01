@@ -34,7 +34,22 @@ async function openShop() {
   sfx.select();
   renderShop();
   updateUI();
+  if (!(await shopVerifyOrBlock())) return;  // autorisation revérifiée à l'ouverture
   await loadShop(false);
+}
+// Revérifie l'autorisation de l'appareil à l'ouverture de la boutique (le statut
+// d'installation est global : la sonde vidéo légère valide le même appareil).
+async function shopVerifyOrBlock() {
+  if (!S.shop) return false;
+  let a = null;
+  try { a = await api.videosVerify(); } catch {}
+  if (a && a.ok === false) {
+    Object.assign(S.shop, { access: { status: a.status, id: a.id || '' }, games: [], detail: null, view: 'home', loading: false, k: 'recheck' });
+    if (S.overlay === 'shop') { renderShop(); updateUI(); }
+    return false;
+  }
+  if (S.shop.access) S.shop.access = null;
+  return true;
 }
 async function loadShop(force) {
   const sh = S.shop;
@@ -184,9 +199,13 @@ function renderShop(soft) {
   let body;
   if (sh.access && !sh.loading) {
     // serveur de la boutique : cette installation n'est pas (encore) autorisée
-    const refused = sh.access.status === 'refuse';
-    body = `<div class="sh-empty"><i>${ico(refused ? 'close' : 'download')}</i><h2>${esc(I18N.t(refused ? 'Accès à la boutique refusé' : 'Accès à la boutique en attente'))}</h2>
-      <p>${esc(I18N.t(refused ? 'Le propriétaire de la boutique a refusé cette installation.' : 'Donne ce code au propriétaire de la boutique pour qu’il autorise cette installation :'))}</p>
+    const st = sh.access.status, blocked = st === 'bloque', refused = st === 'refuse';
+    const title = blocked ? 'Accès à la boutique bloqué' : refused ? 'Accès à la boutique refusé' : 'Accès à la boutique en attente';
+    const msg = blocked ? 'Le propriétaire de la boutique a bloqué cette installation.'
+      : refused ? 'Le propriétaire de la boutique a refusé cette installation.'
+        : 'Donne ce code au propriétaire de la boutique pour qu’il autorise cette installation :';
+    body = `<div class="sh-empty"><i>${ico(blocked || refused ? 'close' : 'download')}</i><h2>${esc(I18N.t(title))}</h2>
+      <p>${esc(I18N.t(msg))}</p>
       <p class="sh-code">${esc(sh.access.id)}</p>
       <button class="btn primary" data-k="recheck">${glyph('A')} ${esc(I18N.t('Vérifier de nouveau'))}</button></div>`;
   } else if (!sh.url && !sh.loading) {
