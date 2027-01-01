@@ -413,7 +413,7 @@ function forceCloseOverlay() {
   if (o === 'search') { closeSearch(false); return; }
   if (o === 'consoles') { S.cons = null; S.overlay = null; document.body.classList.remove('consoles-on'); $('#consoles').classList.add('hidden'); renderTabs(); }
   if (o === 'shop') { S.shop = null; S.overlay = null; clearInterval(typeof shopTimer !== 'undefined' ? shopTimer : 0); document.body.classList.remove('shop-on'); $('#shop').classList.add('hidden'); }
-  if (o === 'videos') { S.vid = null; S.overlay = null; clearInterval(typeof vidTimer !== 'undefined' ? vidTimer : 0); document.body.classList.remove('vid-on'); $('#videos').classList.add('hidden'); }
+  if (o === 'videos') { vidStop(); S.vid = null; S.overlay = null; clearInterval(typeof vidTimer !== 'undefined' ? vidTimer : 0); document.body.classList.remove('vid-on'); $('#videos').classList.add('hidden'); }
   if (o === 'recap') { if (typeof clearRecap === 'function') clearRecap(); S.overlay = null; document.body.classList.remove('recap-on'); $('#recap').classList.add('hidden'); $('#rc-player').innerHTML = ''; }
   updateUI();
 }
@@ -2458,7 +2458,7 @@ function renderHints() {
   let html = '';
   if (S.overlay === 'sheet') html += `<div class="hint">${glyph('DPAD')}<span>${S.sheet.view ? 'Image suivante' : 'Choisir'}</span></div>`;
   else if (S.overlay === 'recap') html += S.recap.opening ? '' : `<div class="hint">${glyph('DPAD')}<span>Chapitre</span></div>`;
-  else if (S.overlay === 'consoles' || S.overlay === 'shop' || S.overlay === 'videos') html += `<div class="hint">${glyph('DPAD')}<span>Choisir</span></div>`;
+  else if (S.overlay === 'consoles' || S.overlay === 'shop' || (S.overlay === 'videos' && !S.vid.player)) html += `<div class="hint">${glyph('DPAD')}<span>Choisir</span></div>`;
   else if (S.overlay === 'kbd') html += `<div class="hint">${glyph('DPAD')}<span>Lettre</span></div>`;
   else if (S.overlay === 'files') html += `<div class="hint">${glyph('DPAD')}<span>Naviguer</span></div>`;
   else if (S.overlay === 'menu') html += `<div class="hint">${glyph('UPDOWN')}<span>Choisir</span></div>`;
@@ -2553,6 +2553,7 @@ function press(btn) {
   if (S.overlay === 'sheet' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return navSheet(btn);
   if (S.overlay === 'consoles' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return navConsoles(btn);
   if (S.overlay === 'shop' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return navShop(btn);
+  if (S.overlay === 'videos' && S.vid.player && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return vidPlayerMove(btn);
   if (S.overlay === 'videos' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return vidMove(btn);
   if (S.overlay === 'recap' && ['LEFT', 'RIGHT', 'UP', 'DOWN', 'LB', 'RB'].includes(btn)) return stepSlide(['LEFT', 'UP', 'LB'].includes(btn) ? -1 : 1);
   if (S.overlay === 'picker' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) {

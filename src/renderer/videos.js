@@ -1,7 +1,5 @@
 // Page « Vidéos » : catalogue vidéo depuis un serveur, au style de l'app.
 // S.vid : { videos, view, k, hero, loading, error, detail, server, access } quand la page est ouverte.
-const VID_COLS = 5;
-
 function fmtDuration(sec) {
   if (!sec) return '';
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
@@ -43,7 +41,8 @@ async function loadVideos(force) {
   if (S.vid === v) { renderVideos(); renderHints(); }
 }
 function closeVideos() {
-  if (S.vid?.detail) { S.vid.detail = null; sfx.back(); renderVideos(); return updateUI(); }
+  if (S.vid?.player) return vidClosePlayer();
+  if (S.vid?.detail) { S.vid.k = S.vid.detail.back; S.vid.detail = null; sfx.back(); renderVideos(); return updateUI(); }
   if (S.vid?.view && S.vid.view !== 'home') { S.vid.k = null; S.vid.view = 'home'; sfx.back(); renderVideos(); return updateUI(); }
   S.vid = null;
   S.overlay = null;
@@ -109,10 +108,21 @@ function renderVidGrid() {
     ${list.length ? `<div class="bt-grid vd-grid">${list.map((x) => vidCard(x, 'grid')).join('')}</div>` : `<p class="bt-none">${esc(I18N.t(empty))}</p>`}`;
 }
 
+function vidOpenDetail(id) {
+  S.vid.detail = { id, back: S.vid.k };
+  S.vid.k = 'play';
+  sfx.select();
+  renderVideos();
+  updateUI();
+}
+
 function renderVidDetail() {
   const v = S.vid, vid = vidGame(v.detail.id);
-  if (!vid) { v.detail = null; return renderVideos(); }
-  const el = $('#videos');
+  if (!vid) { v.k = v.detail.back; v.detail = null; return renderVideos(); }
+  const el = $('#videos'), eps = vid.episodes, pos = vidPositions();
+  const next = vidNext(vid), resume = !!pos[vidPosKey(vid, next)];
+  const label = I18N.t(resume ? 'Reprendre' : 'Regarder') + (eps.length > 1 ? ` · ${eps[next].title || I18N.t('Épisode') + ' ' + (next + 1)}` : '');
+  const bar = (i) => { const p = pos[vidPosKey(vid, i)]; return p ? `<i class="vd-seen" style="width:${Math.round(p.t / p.d * 100)}%"></i>` : ''; };
   el.innerHTML = `<div class="dt vd-dt">
     <div class="dt-bg" style="--img:url('${esc(vid.banner || vid.poster)}')"></div>
     <div class="dt-over">
@@ -120,20 +130,148 @@ function renderVidDetail() {
       <h1>${esc(vid.title)}</h1>
       <p class="vd-meta">${esc([vid.category, vid.year, fmtDuration(vid.duration)].filter(Boolean).join(' · '))}</p>
       ${vid.description ? `<p class="vd-desc">${esc(vid.description)}</p>` : ''}
-      ${vid.episodes ? `<h3 class="vd-eph">${vid.episodes.length} épisode${vid.episodes.length > 1 ? 's' : ''}</h3>
-        <div class="vd-eplist">${vid.episodes.map((ep, i) => `<button class="vd-ep" data-k="ep:${i}">${ep.poster ? `<span class="vd-epimg" style="--img:url('${esc(ep.poster)}')"></span>` : `<span class="vd-epnum">${i + 1}</span>`}<span class="vd-eptxt"><b>${esc(ep.title || `Épisode ${i + 1}`)}</b><small>${esc(fmtDuration(ep.duration))}</small></span></button>`).join('')}</div>` : ''}
-      <div class="vd-actions">
-        <button class="btn primary vd-play" data-k="play">${ico('play')} ${esc(I18N.t('Regarder'))}</button>
-      </div>
+      <div class="vd-actions">${eps.length
+        ? `<button class="btn primary vd-play" data-k="play">${ico('play')} ${esc(label)}</button>`
+        : `<p class="vd-meta">${esc(I18N.t("Cette vidéo n'a pas encore d'adresse de lecture."))}</p>`}</div>
+      ${eps.length > 1 ? `<h3 class="vd-eph">${eps.length} ${esc(I18N.t('épisodes'))}</h3>
+        <div class="vd-eplist">${eps.map((ep, i) => `<button class="vd-ep" data-k="ep:${i}">${ep.poster ? `<span class="vd-epimg" style="--img:url('${esc(ep.poster)}')">${bar(i)}</span>` : `<span class="vd-epnum">${i + 1}${bar(i)}</span>`}<span class="vd-eptxt"><b>${esc(ep.title || `${I18N.t('Épisode')} ${i + 1}`)}</b><small>${esc(fmtDuration(ep.duration))}</small></span></button>`).join('')}</div>` : ''}
     </div>
   </div>`;
   vidFocusEl(false);
 }
 
+// ---- Lecteur ----
+// positions de lecture : { "<vidéo>#<épisode>": { t, d, at } } en secondes
+const VID_POS = 'vid-positions';
+const vidPosKey = (vid, i) => `${vid.id}#${i}`;
+function vidPositions() { try { return JSON.parse(localStorage.getItem(VID_POS)) || {}; } catch { return {}; } }
+function vidNext(vid) {
+  const pos = vidPositions();
+  let best = 0, at = 0;
+  vid.episodes.forEach((_, i) => { const p = pos[vidPosKey(vid, i)]; if (p && p.at > at) { at = p.at; best = i; } });
+  return best;
+}
+function vidSavePos(ended) {
+  const p = S.vid?.player;
+  if (!p || !(p.el.duration > 0) || !Number.isFinite(p.el.duration)) return;
+  const pos = vidPositions(), key = vidPosKey(p.vid, p.i), t = p.el.currentTime, d = p.el.duration;
+  if (ended || t > d * 0.95) delete pos[key];
+  else if (t > 10) pos[key] = { t, d, at: Date.now() };
+  localStorage.setItem(VID_POS, JSON.stringify(pos));
+}
+const vidClock = (s) => {
+  if (!Number.isFinite(s)) return '--:--';
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(Math.floor(s % 60)).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`;
+};
+
+function vidPlay(i) {
+  const vid = vidGame(S.vid.detail.id), ep = vid?.episodes[i];
+  if (!ep) return;
+  vidStop();
+  clearInterval(vidTimer);
+  const many = vid.episodes.length > 1;
+  const box = document.createElement('div');
+  box.className = 'vp on';
+  box.innerHTML = `<video playsinline></video><div class="vp-msg">${esc(I18N.t('Chargement…'))}</div>
+    <div class="vp-ui">
+      <div class="vp-title"><b>${esc(vid.title)}</b>${many ? `<small>${esc(ep.title || `${I18N.t('Épisode')} ${i + 1}`)}</small>` : ''}</div>
+      <div class="vp-bar"><i></i></div>
+      <div class="vp-row">
+        <button data-vp="toggle">${ico('pause')}</button>
+        ${many ? `<button data-vp="prev" ${i ? '' : 'disabled'}>${esc(I18N.t('Précédent'))}</button><button data-vp="next" ${i < vid.episodes.length - 1 ? '' : 'disabled'}>${esc(I18N.t('Suivant'))}</button>` : ''}
+        <span class="vp-time"></span><span class="vp-vol"></span><button data-vp="close">${esc(I18N.t('Retour'))}</button>
+      </div>
+      <div class="vp-hints">${[['A', 'Lecture / pause'], ['DPAD', 'Avancer, reculer, volume'], ...(many ? [['LB', ''], ['RB', 'Épisode']] : []), ['B', 'Retour']].map(([b, l]) => `<span>${glyph(b)} ${esc(I18N.t(l))}</span>`).join('')}</div>
+    </div>`;
+  const el = box.querySelector('video'), msg = box.querySelector('.vp-msg');
+  const p = S.vid.player = { vid, i, box, el, saved: 0, hide: 0 };
+  const mine = (fn) => () => { if (S.vid?.player === p) fn(); };
+  const say = (t) => { msg.textContent = t; msg.classList.toggle('hidden', !t); };
+  el.volume = clamp(Number(localStorage.getItem('vid-volume') ?? 1), 0, 1);
+  el.addEventListener('loadedmetadata', mine(() => {
+    const at = vidPositions()[vidPosKey(vid, i)];
+    if (at && at.t < el.duration - 5) el.currentTime = at.t;
+  }));
+  el.addEventListener('waiting', mine(() => say(I18N.t('Chargement…'))));
+  for (const e of ['playing', 'canplay', 'seeked']) el.addEventListener(e, mine(() => say('')));
+  for (const e of ['play', 'pause', 'volumechange', 'durationchange']) el.addEventListener(e, mine(vidPaint));
+  el.addEventListener('pause', mine(() => vidSavePos()));
+  el.addEventListener('timeupdate', mine(() => {
+    vidPaint();
+    if (Date.now() - p.saved > 5000) { p.saved = Date.now(); vidSavePos(); }
+  }));
+  el.addEventListener('ended', mine(() => {
+    vidSavePos(true);
+    p.done = true;
+    if (i < vid.episodes.length - 1) vidPlay(i + 1); else vidClosePlayer();
+  }));
+  el.addEventListener('error', mine(() => say(I18N.t(el.error?.code === 2 ? 'Connexion au serveur vidéo perdue.' : 'Lecture impossible : vidéo introuvable ou format non pris en charge.'))));
+  $('#videos').appendChild(box);
+  document.body.classList.add('vid-play');
+  el.src = ep.url;
+  el.play().catch(() => {});
+  vidWake();
+  updateUI();
+}
+function vidStop() {
+  const p = S.vid?.player;
+  if (!p) return;
+  if (!p.done) vidSavePos();
+  S.vid.player = null;
+  clearTimeout(p.hide);
+  p.el.pause();
+  p.el.removeAttribute('src');
+  p.el.load();
+  p.box.remove();
+  document.body.classList.remove('vid-play');
+}
+function vidClosePlayer() {
+  vidStop();
+  S.vid.k = 'play';
+  sfx.back();
+  renderVideos();
+  updateUI();
+}
+function vidPaint() {
+  const { el, box } = S.vid.player;
+  box.querySelector('.vp-bar i').style.width = `${el.duration > 0 ? el.currentTime / el.duration * 100 : 0}%`;
+  box.querySelector('.vp-time').textContent = `${vidClock(el.currentTime)} / ${vidClock(el.duration)}`;
+  box.querySelector('.vp-vol').textContent = `${I18N.t('Volume')} ${Math.round(el.volume * 100)} %`;
+  const icon = el.paused ? 'play' : 'pause', b = box.querySelector('[data-vp="toggle"]');
+  if (b.dataset.icon !== icon) { b.dataset.icon = icon; b.innerHTML = ico(icon); if (el.paused) vidWake(); }
+}
+// commandes visibles, puis masquées après 3 s de lecture
+function vidWake() {
+  const p = S.vid?.player;
+  if (!p) return;
+  p.box.classList.add('on');
+  clearTimeout(p.hide);
+  p.hide = setTimeout(() => { if (!p.el.paused) p.box.classList.remove('on'); }, 3000);
+}
+function vidPlayerDo(what) {
+  const p = S.vid.player;
+  vidWake();
+  if (what === 'toggle') { if (p.el.paused) p.el.play().catch(() => {}); else p.el.pause(); }
+  if (what === 'prev' && p.i > 0) vidPlay(p.i - 1);
+  if (what === 'next' && p.i < p.vid.episodes.length - 1) vidPlay(p.i + 1);
+  if (what === 'close') vidClosePlayer();
+}
+function vidPlayerMove(btn) {
+  const { el } = S.vid.player;
+  vidWake();
+  if (btn === 'LEFT' || btn === 'RIGHT') {
+    if (el.duration > 0) el.currentTime = clamp(el.currentTime + (btn === 'LEFT' ? -10 : 10), 0, Math.max(0, el.duration - 1));
+  } else {
+    el.volume = clamp(Math.round(el.volume * 20 + (btn === 'UP' ? 1 : -1)) / 20, 0, 1);
+    localStorage.setItem('vid-volume', el.volume);
+  }
+}
+
 let vidTimer = null;
 function renderVideos() {
   const v = S.vid;
-  if (!v) return;
+  if (!v || v.player) return;
   const el = $('#videos');
   if (v.detail) return renderVidDetail();
   v.view = v.view || 'home';
@@ -226,8 +364,8 @@ async function vidSearch() {
 
 function vidOpenKey(k) {
   if (!k) return;
-  if (k === 'hero') { const f = vidFeatured(), g = f[S.vid.hero]; if (g) { S.vid.detail = { id: g.id }; sfx.select(); renderVideos(); updateUI(); } return; }
-  if (k.startsWith('v:')) { const id = k.split(':')[1]; S.vid.detail = { id }; sfx.select(); renderVideos(); updateUI(); return; }
+  if (k === 'hero') { const f = vidFeatured(), g = f[S.vid.hero]; if (g) vidOpenDetail(g.id); return; }
+  if (k.startsWith('v:')) { return vidOpenDetail(k.split(':')[1]); }
   if (k.startsWith('r:')) {
     const r = k.slice(2);
     if (r === 'exit') return closeVideos();
@@ -240,7 +378,8 @@ function vidOpenKey(k) {
   if (k === 'search') return vidSearch();
   if (k === 'url') return askVideoServer();
   if (k === 'recheck') return loadVideos(true);
-  if (k === 'play') { sfx.select(); return; }
+  if (k === 'play') { const g = vidGame(S.vid.detail.id); sfx.select(); return vidPlay(vidNext(g)); }
+  if (k.startsWith('ep:')) { sfx.select(); return vidPlay(Number(k.slice(3))); }
 }
 
 async function askVideoServer() {
@@ -274,10 +413,16 @@ function vidActivate() {
 
 function videosActions() {
   const v = S.vid;
-  if (v.detail) return [
-    { btn: 'A', label: 'Regarder', act: vidActivate },
+  if (v.player) return [
+    { btn: 'A', label: 'Lecture / pause', act: () => vidPlayerDo('toggle') },
+    { btn: 'LB', act: () => vidPlayerDo('prev') },
+    { btn: 'RB', act: () => vidPlayerDo('next') },
     { btn: 'B', label: 'Retour', act: closeVideos },
   ];
+  if (v.detail) return [
+    vidGame(v.detail.id)?.episodes.length && { btn: 'A', label: 'Regarder', act: vidActivate },
+    { btn: 'B', label: 'Retour', act: closeVideos },
+  ].filter(Boolean);
   return [
     { btn: 'A', label: v.videos.length ? 'Ouvrir' : 'Configurer', act: vidActivate },
     v.videos.length && { btn: 'X', label: 'Rechercher', act: vidSearch },
@@ -288,8 +433,17 @@ function videosActions() {
 
 document.addEventListener('click', (e) => {
   if (S.overlay !== 'videos' || !S.vid) return;
+  if (S.vid.player) {
+    const c = e.target.closest('[data-vp]'), bar = e.target.closest('.vp-bar'), { el } = S.vid.player;
+    if (c) return vidPlayerDo(c.dataset.vp);
+    if (bar) { const r = bar.getBoundingClientRect(); vidWake(); if (el.duration > 0) el.currentTime = (e.clientX - r.left) / r.width * el.duration; return; }
+    if (e.target === el) vidPlayerDo('toggle');
+    return;
+  }
   const b = e.target.closest('#videos [data-k]');
   if (!b) return;
   S.vid.k = b.dataset.k;
   vidOpenKey(b.dataset.k);
 });
+document.addEventListener('mousemove', () => { if (S.vid?.player) vidWake(); });
+window.addEventListener('beforeunload', () => vidSavePos());

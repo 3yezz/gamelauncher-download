@@ -38,6 +38,12 @@ module.exports = function videos({ app, ipcMain, send, fromWin, getLibrary, save
     return j;
   }
 
+  const playable = (u) => (/^https:\/\//i.test(String(u || '')) ? String(u) : '');
+  // film : une seule adresse, dans « url » ou dans un unique épisode
+  const episodesOf = (v) => (Array.isArray(v.episodes) && v.episodes.length ? v.episodes : [v])
+    .map((e) => ({ title: e === v ? '' : String(e.title || ''), poster: String(e.poster || ''), duration: Number(e.duration) || 0, url: playable(e.url) }))
+    .filter((e) => e.url);
+
   let catalog = null;
 
   async function loadCatalog(force) {
@@ -46,7 +52,7 @@ module.exports = function videos({ app, ipcMain, send, fromWin, getLibrary, save
     if (catalog && !force) return catalog;
     try {
       const raw = await serverCall('videos');
-      const videos = (raw.videos || []).map((v, i) => ({
+      const videos = (raw.manual || []).map((v, i) => ({
         id: v.id || String(i),
         title: String(v.title || ''),
         poster: String(v.poster || ''),
@@ -55,7 +61,8 @@ module.exports = function videos({ app, ipcMain, send, fromWin, getLibrary, save
         year: v.year || '',
         duration: Number(v.duration) || 0,
         description: String(v.description || ''),
-        episodes: v.episodes || null,
+        featured: !!v.featured,
+        episodes: episodesOf(v),
       }));
       catalog = { videos, error: null, server: true, name: raw.name || '' };
     } catch (e) {
