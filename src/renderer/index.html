@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; connect-src 'self' https:; img-src 'self' file: https: data: wall:; media-src wall: https:; frame-src wall:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+        content="default-src 'self'; connect-src 'self' https: blob:; img-src 'self' file: https: data: wall:; media-src 'self' blob: wall: https:; worker-src 'self' blob:; frame-src wall:; style-src 'self' 'unsafe-inline'; script-src 'self' blob:" />
   <title>Game Launcher</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
