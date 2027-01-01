@@ -4,9 +4,10 @@ const fs = require('fs');
 
 module.exports = function videos({ app, ipcMain, send, fromWin, getLibrary, saveLibrary }) {
   const settings = () => getLibrary().settings || {};
+  const DEFAULT_SERVER = 'https://e-d.cloud/';
 
   const serverUrl = () => {
-    const v = settings().videoServer || '';
+    const v = settings().videoServer ?? DEFAULT_SERVER;
     return v ? (v.endsWith('/') ? v : v + '/') : '';
   };
 
