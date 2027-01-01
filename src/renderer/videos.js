@@ -55,7 +55,7 @@ function closeVideos() {
 }
 
 const vidCover = (v, cls = 'vd-cover') => `<span class="${cls}" style="--img:url('${esc(v.poster)}')">${v.poster ? '' : `<span class="vd-noimg"><b>${esc(v.title)}</b><small>${esc(v.category || '')}</small></span>`}</span>`;
-const nfCard = (v, row) => `<button class="nf-card" data-k="v:${esc(v.id)}:${row}" data-id="${esc(v.id)}" style="--img:url('${esc(v.poster)}')"><span class="nf-thumb"><span class="nf-xp"><span class="nf-xbtns"><span class="nf-xb play">${ico('play')}</span><span class="nf-xb">${ico('plus')}</span><span class="nf-xgrow"></span><span class="nf-xb">${ico('info')}</span></span><b>${esc(v.title)}</b><small>${esc([v.category, v.year, fmtDuration(v.duration)].filter(Boolean).join(' · '))}</small></span></span><b>${esc(v.title)}</b></button>`;
+const nfCard = (v, row) => { const img = v.banner || v.poster; return `<button class="nf-card" data-k="v:${esc(v.id)}:${row}" data-id="${esc(v.id)}" style="--img:url('${esc(img)}')"><span class="nf-thumb"><span class="nf-xp"><span class="nf-xbtns"><span class="nf-xb play">${ico('play')}</span><span class="nf-xb">${ico('plus')}</span><span class="nf-xgrow"></span><span class="nf-xb">${ico('info')}</span></span><b>${esc(v.title)}</b><small>${esc([v.category, v.year, fmtDuration(v.duration)].filter(Boolean).join(' · '))}</small></span></span></button>`; };
 const vidCatDisp = (c) => c === 'Série' ? 'Séries' : c === 'Film' ? 'Films' : c;
 
 function renderVidRail() {
@@ -112,18 +112,58 @@ function renderVidDetail() {
   const v = S.vid, vid = vidGame(v.detail.id);
   if (!vid) { v.detail = null; return renderVideos(); }
   const el = $('#videos');
-  el.innerHTML = `<div class="dt vd-dt">
-    <div class="dt-bg" style="--img:url('${esc(vid.banner || vid.poster)}')"></div>
-    <div class="dt-over">
-      <div class="dt-cover" style="--img:url('${esc(vid.poster)}')"></div>
-      <h1>${esc(vid.title)}</h1>
-      <p class="vd-meta">${esc([vid.category, vid.year, fmtDuration(vid.duration)].filter(Boolean).join(' · '))}</p>
-      ${vid.description ? `<p class="vd-desc">${esc(vid.description)}</p>` : ''}
-      ${vid.episodes ? `<h3 class="vd-eph">${vid.episodes.length} épisode${vid.episodes.length > 1 ? 's' : ''}</h3>
-        <div class="vd-eplist">${vid.episodes.map((ep, i) => `<button class="vd-ep" data-k="ep:${i}">${ep.poster ? `<span class="vd-epimg" style="--img:url('${esc(ep.poster)}')"></span>` : `<span class="vd-epnum">${i + 1}</span>`}<span class="vd-eptxt"><b>${esc(ep.title || `Épisode ${i + 1}`)}</b><small>${esc(fmtDuration(ep.duration))}</small></span></button>`).join('')}</div>` : ''}
-      <div class="vd-actions">
-        <button class="btn primary vd-play" data-k="play">${ico('play')} ${esc(I18N.t('Regarder'))}</button>
+  const banner = vid.banner || vid.poster;
+  const eps = vid.episodes || [];
+  const genres = vid.category ? vid.category.split(/[,;]/).map(s => s.trim()).filter(Boolean) : [];
+  const curEp = eps.length ? eps[0] : null;
+  const curEpLabel = curEp ? `S1:E1 "${curEp.title || 'Épisode 1'}"` : '';
+  el.innerHTML = `<div class="nf-modal-wrap">
+    <div class="nf-modal-bg" data-k="close"></div>
+    <div class="nf-modal">
+      <button class="nf-modal-x" data-k="close">${ico('close')}</button>
+      <div class="nf-modal-banner" style="--img:url('${esc(banner)}')">
+        <div class="nf-modal-bgrad"></div>
+        <div class="nf-modal-binfo">
+          <div class="nf-modal-prog"><span class="nf-modal-progbar"></span></div>
+          <span class="nf-modal-progtext">${vid.duration ? esc(fmtDuration(vid.duration)) : ''}</span>
+          <div class="nf-modal-btns">
+            <button class="nf-modal-play" data-k="play">${ico('play')} ${esc(I18N.t('Reprendre'))}</button>
+            <button class="nf-modal-cb" data-k="plus">${ico('plus')}</button>
+            <button class="nf-modal-cb" data-k="info">${ico('info')}</button>
+          </div>
+        </div>
       </div>
+      <div class="nf-modal-body">
+        <div class="nf-modal-left">
+          <div class="nf-modal-meta">
+            ${vid.year ? `<span class="nf-modal-year">${esc(String(vid.year))}</span>` : ''}
+            ${eps.length ? `<span>${eps.length} Épisodes</span>` : ''}
+            <span class="nf-modal-badge">HD</span>
+          </div>
+          <div class="nf-modal-tags">
+            <span class="nf-modal-age">13+</span>
+          </div>
+          ${curEpLabel ? `<h3 class="nf-modal-curtitle">${esc(curEpLabel)}</h3>` : ''}
+          ${vid.description ? `<p class="nf-modal-desc">${esc(vid.description)}</p>` : ''}
+        </div>
+        <div class="nf-modal-right">
+          ${genres.length ? `<p class="nf-modal-info"><span class="nf-modal-label">Genres : </span><span class="nf-modal-val">${esc(genres.join(', '))}</span></p>` : ''}
+        </div>
+      </div>
+      ${eps.length ? `<div class="nf-modal-eps">
+        <div class="nf-modal-ephdr">
+          <h3 class="nf-modal-eph">Épisodes</h3>
+          <span class="nf-modal-sertitle">${esc(vid.title)}</span>
+        </div>
+        <div class="nf-modal-eplist">${eps.map((ep, i) => `<button class="nf-modal-ep" data-k="ep:${i}">
+          <span class="nf-modal-epn">${i + 1}</span>
+          <span class="nf-modal-epimg" style="--img:url('${esc(ep.poster || banner)}')"></span>
+          <span class="nf-modal-eptxt">
+            <span class="nf-modal-eprow"><b>${esc(ep.title || `Épisode ${i + 1}`)}</b>${ep.duration ? `<small>${esc(fmtDuration(ep.duration))}</small>` : ''}</span>
+            ${ep.description ? `<span class="nf-modal-epdesc">${esc(ep.description)}</span>` : ''}
+          </span>
+        </button>`).join('')}</div>
+      </div>` : ''}
     </div>
   </div>`;
   vidFocusEl(false);
@@ -229,6 +269,7 @@ async function vidSearch() {
 
 function vidOpenKey(k) {
   if (!k) return;
+  if (k === 'close') { S.vid.detail = null; sfx.back(); renderVideos(); updateUI(); return; }
   if (k === 'hero' || k === 'hero-info') { const f = vidFeatured(), g = f[S.vid.hero]; if (g) { S.vid.detail = { id: g.id }; sfx.select(); renderVideos(); updateUI(); } return; }
   if (k.startsWith('v:')) { const id = k.split(':')[1]; S.vid.detail = { id }; sfx.select(); renderVideos(); updateUI(); return; }
   if (k.startsWith('r:')) {
