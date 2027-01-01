@@ -58,6 +58,7 @@ const ICONS = {
   list: p('M4 6h16M4 12h16M4 18h16'),
   keyboard: p('M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14.5h8') + '<rect x="2" y="6" width="20" height="12" rx="2"/>',
   tv: p('m8 3 4 4 4-4') + '<rect x="3" y="7" width="18" height="13" rx="2"/>',
+  film: p('M4 4h16v16H4z', 'M4 8h16M4 16h16M8 4v4M8 16v4M16 4v4M16 16v4') + '<path d="M7 10.5l4 2.5-4 2.5z" fill="currentColor"/>',
   camera: p('M4 7h3.5L9 4.5h6L16.5 7H20a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z') + '<circle cx="12" cy="12.5" r="3.5"/>',
   sound: p('M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z', 'M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11'),
   mute: p('M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z', 'm16 9.5 5 5M21 9.5l-5 5'),

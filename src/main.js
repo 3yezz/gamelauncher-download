@@ -2811,6 +2811,7 @@ require('./shop')({ app, ipcMain, send, fromWin, getLibrary: () => library, save
     return { cover: art.covers[0]?.url, hero: art.heroes[0]?.url };
   },
   refreshShelf: () => send('art:updated', library.games) });
+require('./videos')({ app, ipcMain, send, fromWin, getLibrary: () => library, saveLibrary });
 ipcMain.handle('bt:scan', (event) => (bluetooth && fromWin(event) ? bluetooth.scan() : { radio: 'unsupported', found: [], paired: [] }));
 ipcMain.handle('bt:pair', (event, id) => (bluetooth && fromWin(event) ? bluetooth.pair(String(id)) : { ok: false }));
 ipcMain.handle('bt:unpair', (event, id) => (bluetooth && fromWin(event) ? bluetooth.unpair(String(id)) : { ok: false }));
