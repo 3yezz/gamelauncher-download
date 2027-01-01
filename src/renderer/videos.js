@@ -55,7 +55,7 @@ function closeVideos() {
 }
 
 const vidCover = (v, cls = 'vd-cover') => `<span class="${cls}" style="--img:url('${esc(v.poster)}')">${v.poster ? '' : `<span class="vd-noimg"><b>${esc(v.title)}</b><small>${esc(v.category || '')}</small></span>`}</span>`;
-const nfCard = (v, row) => `<button class="nf-card" data-k="v:${esc(v.id)}:${row}" data-id="${esc(v.id)}" style="--img:url('${esc(v.poster)}')"><span class="nf-thumb"></span><b>${esc(v.title)}</b></button>`;
+const nfCard = (v, row) => `<button class="nf-card" data-k="v:${esc(v.id)}:${row}" data-id="${esc(v.id)}" style="--img:url('${esc(v.poster)}')"><span class="nf-thumb"><span class="nf-xp"><span class="nf-xbtns"><span class="nf-xb play">${ico('play')}</span><span class="nf-xb">${ico('plus')}</span><span class="nf-xgrow"></span><span class="nf-xb">${ico('info')}</span></span><b>${esc(v.title)}</b><small>${esc([v.category, v.year, fmtDuration(v.duration)].filter(Boolean).join(' · '))}</small></span></span><b>${esc(v.title)}</b></button>`;
 const vidCatDisp = (c) => c === 'Série' ? 'Séries' : c === 'Film' ? 'Films' : c;
 
 function renderVidRail() {
