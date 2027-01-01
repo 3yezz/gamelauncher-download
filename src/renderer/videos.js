@@ -55,26 +55,21 @@ function closeVideos() {
 }
 
 const vidCover = (v, cls = 'vd-cover') => `<span class="${cls}" style="--img:url('${esc(v.poster)}')">${v.poster ? '' : `<span class="vd-noimg"><b>${esc(v.title)}</b><small>${esc(v.category || '')}</small></span>`}</span>`;
-const vidCard = (v, row) => `<button class="vd-card" data-k="v:${esc(v.id)}:${row}" data-id="${esc(v.id)}">${vidCover(v)}<b>${esc(v.title)}</b><small>${esc([v.category, v.year, fmtDuration(v.duration)].filter(Boolean).join(' · '))}</small></button>`;
-const vidCollage = (list) => `<span class="vd-collage n${Math.min(4, list.length)}">${list.slice(0, 4).map((v) => vidCover(v, 'vd-cc')).join('')}</span>`;
-
-const vidCatLabel = (c) => (c === 'all' ? 'Tout' : c === 'search' ? 'Rechercher' : c);
+const nfCard = (v, row) => `<button class="nf-card" data-k="v:${esc(v.id)}:${row}" data-id="${esc(v.id)}" style="--img:url('${esc(v.poster)}')"><span class="nf-thumb"></span><b>${esc(v.title)}</b></button>`;
+const vidCatDisp = (c) => c === 'Série' ? 'Séries' : c === 'Film' ? 'Films' : c;
 
 function renderVidRail() {
   const v = S.vid, view = v.view;
-  const item = (k, icon, label, on) => `<button class="bt-ri${on ? ' on' : ''}" data-k="r:${esc(k)}" title="${esc(label)}">${ico(icon)}</button>`;
-  return `<nav class="bt-rail"><span class="bt-logo vd-logo">${ico('film')}</span>
-    ${item('search', 'search', 'Rechercher', view === 'search')}
-    ${item('home', 'home', 'Accueil', view === 'home')}
-    ${item('all', 'grid', 'Tout', view === 'all')}
-    ${vidCats().filter((c) => c !== 'all').map((c) => item('cat:' + c, 'folder', c, view === c)).join('')}
-    <span class="bt-grow"></span>
-    ${item('exit', 'back', 'Retour', false)}</nav>`;
-}
-
-function vidHeroHtml(h) {
-  return `<span class="bt-htxt"><b>${esc(h.title)}</b><small>${esc([h.category, h.year, fmtDuration(h.duration)].filter(Boolean).join(' · '))}</small></span>
-    <span class="sh-dots">${vidFeatured().map((_, i) => `<i class="${i === S.vid.hero ? 'on' : ''}"></i>`).join('')}</span>`;
+  const cats = vidCats().filter((c) => c !== 'all');
+  const item = (k, label, on) => `<button class="nf-nb${on ? ' on' : ''}" data-k="r:${esc(k)}">${esc(I18N.t(label))}</button>`;
+  return `<nav class="nf-nav">
+    ${item('home', 'Accueil', view === 'home')}
+    ${cats.map((c) => item('cat:' + c, vidCatDisp(c), view === c)).join('')}
+    ${item('all', 'Tout', view === 'all')}
+    <span class="nf-grow"></span>
+    <button class="nf-nb nf-icon" data-k="r:search" title="${esc(I18N.t('Rechercher'))}">${ico('search')}</button>
+    <button class="nf-nb nf-icon" data-k="r:exit" title="${esc(I18N.t('Retour'))}">${ico('back')}</button>
+  </nav>`;
 }
 
 function renderVidHome() {
@@ -82,31 +77,35 @@ function renderVidHome() {
   const feat = vidFeatured();
   v.hero = ((v.hero % feat.length) + feat.length) % feat.length;
   const h = feat[v.hero];
-  const side = videos.filter((x) => x !== h).slice(0, 2);
   const cats = vidCats().filter((c) => c !== 'all');
-  const n = (k) => `${vidViewList(k).length}`;
-  let html = `<section class="bt-top">
-      <button class="bt-hero" data-k="hero" style="--img:url('${esc(h.banner || h.poster)}')">${vidHeroHtml(h)}</button>
-      <div class="bt-side">${side.map((x) => `<button class="bt-tile" data-k="v:${esc(x.id)}:side" data-id="${esc(x.id)}" style="--img:url('${esc(x.banner || x.poster)}')"><span class="bt-ttxt"><b>${esc(x.title)}</b><small>${esc(x.category || '')}</small></span></button>`).join('')}</div>
-    </section>
-    <section class="bt-row2 vd-row2">
-      <button class="bt-search" data-k="search">${ico('search')}<b>${esc(I18N.t('Rechercher'))}</b></button>
-      <button class="bt-tile wide" data-k="v:${esc(videos[videos.length > 3 ? 3 : 0]?.id || h.id)}:new" data-id="${esc(videos[videos.length > 3 ? 3 : 0]?.id || h.id)}" style="--img:url('${esc((videos[videos.length > 3 ? 3 : 0] || h).banner || (videos[videos.length > 3 ? 3 : 0] || h).poster)}')"><span class="bt-ttxt"><b>${esc((videos[videos.length > 3 ? 3 : 0] || h).title)}</b><small>${esc(I18N.t('Nouveauté'))}</small></span></button>
+  let html = `<section class="nf-hero" style="--img:url('${esc(h.banner || h.poster)}')">
+      <div class="nf-hgrad"></div>
+      <div class="nf-hinfo">
+        <h1 class="nf-htitle">${esc(h.title)}</h1>
+        <p class="nf-hmeta">${esc([h.category, h.year, fmtDuration(h.duration)].filter(Boolean).join(' · '))}</p>
+        ${h.description ? `<p class="nf-hdesc">${esc(h.description)}</p>` : ''}
+        <div class="nf-hbtns">
+          <button class="nf-play" data-k="hero">${ico('play')} ${esc(I18N.t('Lecture'))}</button>
+          <button class="nf-more" data-k="hero-info">${ico('info')} ${esc(I18N.t('Plus d\'infos'))}</button>
+        </div>
+      </div>
+      <span class="nf-dots">${feat.map((_, i) => `<i class="${i === v.hero ? 'on' : ''}"></i>`).join('')}</span>
     </section>`;
-  if (cats.length) {
-    html += `<h3 class="bt-h">${esc(I18N.t('Collections'))}</h3><div class="bt-scroll">
-      ${[...cats, 'all'].map((c) => `<button class="bt-group" data-k="cat:${esc(c)}:grp">${vidCollage(vidViewList(c))}<b>${esc(I18N.t(vidCatLabel(c)))}</b><small>${n(c)} vidéo${vidViewList(c).length > 1 ? 's' : ''}</small></button>`).join('')}</div>`;
+  for (const c of cats) {
+    const list = vidViewList(c).slice(0, 30);
+    if (!list.length) continue;
+    html += `<section class="nf-section"><h3 class="nf-h">${esc(vidCatDisp(c))}</h3>
+      <div class="nf-row">${list.map((x) => nfCard(x, 'row-' + c)).join('')}</div></section>`;
   }
-  for (const c of cats) html += `<h3 class="bt-h">${esc(c)}</h3><div class="bt-scroll">${vidViewList(c).map((x) => vidCard(x, 'row-' + c)).join('')}</div>`;
   return html;
 }
 
 function renderVidGrid() {
   const v = S.vid, list = vidViewList(v.view);
-  const title = v.view === 'search' ? (v.q ? I18N.t(`Rechercher « ${v.q} »`) : I18N.t('Rechercher')) : I18N.t(v.view === 'all' ? 'Tout' : v.view);
+  const title = v.view === 'search' ? (v.q ? I18N.t(`Rechercher « ${v.q} »`) : I18N.t('Rechercher')) : I18N.t(v.view === 'all' ? 'Tout' : vidCatDisp(v.view));
   const empty = v.view === 'search' ? 'Aucune vidéo ne correspond à cette recherche.' : 'Aucune vidéo.';
-  return `<h2 class="bt-title">${esc(title)}${v.view === 'search' ? ` <button class="bt-chip" data-k="search">${ico('search')} ${esc(I18N.t('Modifier'))}</button>` : ''}</h2>
-    ${list.length ? `<div class="bt-grid vd-grid">${list.map((x) => vidCard(x, 'grid')).join('')}</div>` : `<p class="bt-none">${esc(I18N.t(empty))}</p>`}`;
+  return `<h2 class="nf-title">${esc(title)}${v.view === 'search' ? ` <button class="nf-chip" data-k="search">${ico('search')} ${esc(I18N.t('Modifier'))}</button>` : ''}</h2>
+    ${list.length ? `<div class="nf-grid">${list.slice(0, 200).map((x) => nfCard(x, 'grid')).join('')}</div>` : `<p class="nf-none">${esc(I18N.t(empty))}</p>`}`;
 }
 
 function renderVidDetail() {
@@ -154,20 +153,24 @@ function renderVideos() {
       ${v.loading ? '' : `<button class="btn primary" data-k="url">${glyph('A')} ${esc(I18N.t('Configurer le serveur'))}</button>`}</div>`;
   } else body = v.view === 'home' ? renderVidHome() : renderVidGrid();
 
-  el.innerHTML = `<div class="bt vd-bt">${v.videos.length ? renderVidRail() : ''}<main class="bt-main vd-main">${v.videos.length ? `<header class="bt-head"><b>${esc(v.name || I18N.t('Vidéos'))}</b></header>` : ''}${body}</main></div>`;
+  el.innerHTML = `<div class="nf">${v.videos.length ? renderVidRail() : ''}<main class="nf-body">${body}</main></div>`;
   const els = [...el.querySelectorAll('[data-k]')];
   if (!els.some((e) => e.dataset.k === v.k)) v.k = (els.find((e) => !e.dataset.k.startsWith('r:')) || els[0])?.dataset.k || null;
   vidFocusEl(false);
   clearInterval(vidTimer);
   vidTimer = setInterval(() => {
     const s = S.vid;
-    if (!s || s.detail || s.view !== 'home' || s.k === 'hero' || S.overlay !== 'videos') return;
+    if (!s || s.detail || s.view !== 'home' || S.overlay !== 'videos') return;
     s.hero++;
-    const hb = $('#videos .bt-hero');
+    const hb = $('#videos .nf-hero');
     if (!hb) return;
     const feat = vidFeatured(), g = feat[((s.hero % feat.length) + feat.length) % feat.length];
     hb.style.setProperty('--img', `url('${g.banner || g.poster}')`);
-    hb.innerHTML = vidHeroHtml(g);
+    const t = hb.querySelector('.nf-htitle'); if (t) t.textContent = g.title;
+    const m = hb.querySelector('.nf-hmeta'); if (m) m.textContent = [g.category, g.year, fmtDuration(g.duration)].filter(Boolean).join(' · ');
+    const d = hb.querySelector('.nf-hdesc'); if (d) d.textContent = g.description || '';
+    const dots = hb.querySelector('.nf-dots');
+    if (dots) dots.innerHTML = feat.map((_, i) => `<i class="${i === ((s.hero % feat.length) + feat.length) % feat.length ? 'on' : ''}"></i>`).join('');
   }, 7000);
 }
 
@@ -226,7 +229,7 @@ async function vidSearch() {
 
 function vidOpenKey(k) {
   if (!k) return;
-  if (k === 'hero') { const f = vidFeatured(), g = f[S.vid.hero]; if (g) { S.vid.detail = { id: g.id }; sfx.select(); renderVideos(); updateUI(); } return; }
+  if (k === 'hero' || k === 'hero-info') { const f = vidFeatured(), g = f[S.vid.hero]; if (g) { S.vid.detail = { id: g.id }; sfx.select(); renderVideos(); updateUI(); } return; }
   if (k.startsWith('v:')) { const id = k.split(':')[1]; S.vid.detail = { id }; sfx.select(); renderVideos(); updateUI(); return; }
   if (k.startsWith('r:')) {
     const r = k.slice(2);

@@ -70,6 +70,7 @@ const ICONS = {
   expand: p('M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5'),
   shrink: p('M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5'),
   windows: p('M15 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3') + '<rect x="8" y="8" width="12" height="12" rx="1"/>',
+  info: '<circle cx="12" cy="12" r="9"/>' + p('M12 16v-4M12 8h.01'),
   back: p('M20 12H4M10 6l-6 6 6 6'),
   horizontal: p('M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4'),
   vertical: p('M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4'),
