@@ -1371,8 +1371,10 @@ function setMenuPage(p) {
   renderMenu();
 }
 function renderMenu() {
-  S.menu = menuItems();
+  const closed = catClosed();
+  S.menu = closed ? [] : menuItems();
   if (S.menuIdx >= S.menu.length) S.menuIdx = S.menu.length - 1; // un élément a disparu (dossier retiré…)
+  if (S.menuIdx < 0) S.menuIdx = 0; // liste restée vide un moment (recherche de réseaux…)
   // on ne s'arrête jamais sur un titre de section
   if (S.menu[S.menuIdx]?.section || S.menu[S.menuIdx]?.note) S.menuIdx = S.menu.findIndex((m) => !m.section && !m.note);
   const cat = SETTINGS_CATS.find((c) => 'set:' + c.id === S.menuPage);
@@ -1380,7 +1382,7 @@ function renderMenu() {
   $('#menu').classList.toggle('setpage', page);
   document.body.classList.toggle('settings-on', page);
   if (page) renderSettingsNav();
-  $('#menu h3').textContent = cat ? (cat.id === 'game' && current()?.name) || cat.label
+  $('#menu h3').textContent = closed ? '' : cat ? (cat.id === 'game' && current()?.name) || cat.label
     : { accountConsoles: 'Consoles de mon compte', profile: 'Récemment joués', add: 'Ajouter des jeux', art: 'Jaquettes', consoles: 'Consoles › Options', addconsole: 'Connecter une console', xboxlogin: 'Mon compte Microsoft', power: 'Alimentation', padpair: 'Connecter un appareil', controls: 'Commandes des émulateurs', ctl: S.ctl?.label || 'Commandes' }[S.menuPage] || 'Menu';
   $('#menu').classList.toggle('wide', S.menuPage === 'ctl');
   $('#menu').classList.toggle('settings', S.menuPage !== 'ctl' && S.menuPage !== 'controls');
@@ -1411,7 +1413,7 @@ function openMenu(page) {
   S.overlay = 'menu';
   S.menuPage = null;
   S.engine = undefined; // fonds Wallpaper Engine relus à chaque ouverture
-  S.setNav = false;
+  S.setNav = !page && S.input === 'pad'; // à la manette, on commence par choisir une catégorie
   setMenuPage(page || (current() ? 'set:game' : 'set:account'));
   if (isSettingsPage()) loadAccount();
   const m = $('#menu');
@@ -2529,6 +2531,7 @@ function setInput(m) {
   if (S.input === m) return;
   S.input = m;
   renderTabs();
+  if (S.overlay === 'menu' && isSettingsPage() && S.setNav) renderMenu();
   renderHints();
   // recherche ouverte : clavier virtuel à la manette, saisie directe au clavier
   if (S.overlay === 'search') {

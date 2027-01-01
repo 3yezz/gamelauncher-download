@@ -5,6 +5,8 @@
 const isSettingsPage = () => S.menuPage?.startsWith('set:') || ['profile', 'add', 'art', 'controls', 'ctl', 'padpair'].includes(S.menuPage) || (S.menuPage === 'xboxlogin' && S.loginFrom === 'set:account');
 
 const settingsCats = () => SETTINGS_CATS.filter((c) => (c.id !== 'game' || current()) && (c.id !== 'wifi' || !api.isMac));
+// À la manette, parcourir les catégories n'affiche rien à droite : le contenu vient quand on en choisit une (A ou droite)
+const catClosed = () => S.setNav && S.input === 'pad' && !S.wifiSetup && isSettingsPage();
 function renderSettingsNav() {
   const me = S.xbox?.signedIn && S.me && !S.me.error ? S.me : null;
   const pic = me?.pic ? ` style="background-image:url(${esc(JSON.stringify(me.pic))})"` : '';
@@ -19,6 +21,7 @@ $('#set-nav').addEventListener('click', (e) => {
   if (S.menuPage === 'xboxlogin') api.xboxLoginCancel();
   if (!b.dataset.set) { sfx.back(); return closeMenu(); }
   goCat(b.dataset.set);
+  if (catClosed()) enterSettings(); // clic ou doigt alors que la manette était utilisée
 });
 function goCat(id) {
   sfx.move();
