@@ -52,18 +52,29 @@ module.exports = function videos({ app, ipcMain, send, fromWin, getLibrary, save
     if (catalog && !force) return catalog;
     try {
       const raw = await serverCall('videos');
-      const videos = (raw.manual || []).map((v, i) => ({
+      const map = (v, i, cat) => ({
         id: v.id || String(i),
         title: String(v.title || ''),
         poster: String(v.poster || ''),
         banner: String(v.banner || v.poster || ''),
-        category: String(v.category || ''),
+        category: String(v.category || cat || ''),
         year: v.year || '',
         duration: Number(v.duration) || 0,
         description: String(v.description || ''),
         featured: !!v.featured,
+        // Liste : épisodes souvent absents (miroir drama) → chargés à la demande
+        // via videos:detail. episodesOf gère le cas « film = une seule adresse ».
         episodes: episodesOf(v),
-      }));
+      });
+      // Nouveau format scindé par type (séries / films / anime) + vidéos manuelles ;
+      // compat ascendante avec l'ancien { videos: [...] }.
+      const videos = [].concat(
+        (raw.videos || []).map((v, i) => map(v, i, '')),
+        (raw.manual || []).map((v, i) => map(v, i, '')),
+        (raw.series || []).map((v, i) => map(v, i, 'Série')),
+        (raw.films || []).map((v, i) => map(v, i, 'Film')),
+        (raw.anime || []).map((v, i) => map(v, i, 'Anime')),
+      );
       catalog = { videos, error: null, server: true, name: raw.name || '' };
     } catch (e) {
       if (e instanceof AccessError) {
@@ -75,7 +86,26 @@ module.exports = function videos({ app, ipcMain, send, fromWin, getLibrary, save
     return catalog;
   }
 
+  // Détail d'un titre (épisodes + adresses de lecture) chargé à la demande, car
+  // la liste ne les embarque pas. serverCall('video', {id}) → ?api=video.
+  async function loadVideoDetail(id) {
+    if (!id) return null;
+    try {
+      const raw = await serverCall('video', { id });
+      if (!raw || raw.error) return { error: raw?.error || 'introuvable', episodes: [] };
+      return {
+        seasons: Array.isArray(raw.seasons) ? raw.seasons : [],
+        episodes: episodesOf(raw),
+        description: String(raw.description || ''),
+        banner: String(raw.banner || raw.poster || ''),
+      };
+    } catch (e) {
+      return { error: e instanceof AccessError ? e.message : (e?.message || 'erreur'), episodes: [] };
+    }
+  }
+
   ipcMain.handle('videos:get', async (event, force) => (fromWin(event) ? await loadCatalog(force) : null));
+  ipcMain.handle('videos:detail', async (event, id) => (fromWin(event) ? await loadVideoDetail(String(id || '')) : null));
   ipcMain.handle('videos:setServer', async (event, url) => {
     if (!fromWin(event)) return;
     const v = String(url || '').trim();

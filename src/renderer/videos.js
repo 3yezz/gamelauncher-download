@@ -108,12 +108,31 @@ function renderVidGrid() {
     ${list.length ? `<div class="bt-grid vd-grid">${list.map((x) => vidCard(x, 'grid')).join('')}</div>` : `<p class="bt-none">${esc(I18N.t(empty))}</p>`}`;
 }
 
-function vidOpenDetail(id) {
+async function vidOpenDetail(id) {
   S.vid.detail = { id, back: S.vid.k };
   S.vid.k = 'play';
   sfx.select();
   renderVideos();
   updateUI();
+  // Miroir drama : la liste n'a pas les épisodes → on charge le détail à la
+  // demande (adresses de lecture, saisons, synopsis), puis on réaffiche.
+  const vid = vidGame(id);
+  if (vid && !vid._loaded && (!vid.episodes || !vid.episodes.length)) {
+    vid._loading = true;
+    if (S.vid?.detail?.id === id) renderVidDetail();
+    try {
+      const d = await api.videosDetail(id);
+      if (d && !d.error) {
+        vid.episodes = d.episodes || [];
+        if (d.seasons) vid.seasons = d.seasons;
+        if (d.description) vid.description = d.description;
+        if (d.banner) vid.banner = d.banner;
+      } else if (d?.error) vid._error = d.error;
+    } catch (e) { vid._error = cleanErr(e); }
+    vid._loading = false;
+    vid._loaded = true;
+    if (S.vid?.detail?.id === id && !S.vid.player) { renderVideos(); updateUI(); }
+  }
 }
 
 function renderVidDetail() {
@@ -132,7 +151,9 @@ function renderVidDetail() {
       ${vid.description ? `<p class="vd-desc">${esc(vid.description)}</p>` : ''}
       <div class="vd-actions">${eps.length
         ? `<button class="btn primary vd-play" data-k="play">${ico('play')} ${esc(label)}</button>`
-        : `<p class="vd-meta">${esc(I18N.t("Cette vidéo n'a pas encore d'adresse de lecture."))}</p>`}</div>
+        : vid._loading
+          ? `<p class="vd-meta">${esc(I18N.t('Chargement…'))}</p>`
+          : `<p class="vd-meta">${esc(vid._error ? I18N.t('Lecture impossible : vidéo introuvable ou format non pris en charge.') : I18N.t("Cette vidéo n'a pas encore d'adresse de lecture."))}</p>`}</div>
       ${eps.length > 1 ? `<h3 class="vd-eph">${eps.length} ${esc(I18N.t('épisodes'))}</h3>
         <div class="vd-eplist">${eps.map((ep, i) => `<button class="vd-ep" data-k="ep:${i}">${ep.poster ? `<span class="vd-epimg" style="--img:url('${esc(ep.poster)}')">${bar(i)}</span>` : `<span class="vd-epnum">${i + 1}${bar(i)}</span>`}<span class="vd-eptxt"><b>${esc(ep.title || `${I18N.t('Épisode')} ${i + 1}`)}</b><small>${esc(fmtDuration(ep.duration))}</small></span></button>`).join('')}</div>` : ''}
     </div>
@@ -209,7 +230,24 @@ function vidPlay(i) {
   el.addEventListener('error', mine(() => say(I18N.t(el.error?.code === 2 ? 'Connexion au serveur vidéo perdue.' : 'Lecture impossible : vidéo introuvable ou format non pris en charge.'))));
   $('#videos').appendChild(box);
   document.body.classList.add('vid-play');
-  el.src = ep.url;
+  // HLS (séries/anime en ligne, .m3u8) via hls.js comme le site ; sinon lecture
+  // native (mp4 direct des films et séries locales).
+  if (/\.m3u8(\?|$)/i.test(ep.url) && window.Hls && window.Hls.isSupported()) {
+    // La clé est portée en en-tête sur CHAQUE requête hls.js (playlist ET
+    // segments) : les URLs de segments issues du manifeste n'ont pas ?key=,
+    // donc sans cet en-tête le garde drama les refuserait.
+    const km = ep.url.match(/[?&]key=([^&]+)/);
+    const apiKey = km ? decodeURIComponent(km[1]) : '';
+    const hls = p.hls = new window.Hls({
+      maxBufferLength: 30,
+      xhrSetup: (xhr) => { if (apiKey) { try { xhr.setRequestHeader('x-api-key', apiKey); } catch {} } },
+    });
+    hls.on(window.Hls.Events.ERROR, (_, data) => { if (S.vid?.player === p && data && data.fatal) say(I18N.t('Lecture impossible : vidéo introuvable ou format non pris en charge.')); });
+    hls.loadSource(ep.url);
+    hls.attachMedia(el);
+  } else {
+    el.src = ep.url;
+  }
   el.play().catch(() => {});
   vidWake();
   updateUI();
@@ -220,6 +258,7 @@ function vidStop() {
   if (!p.done) vidSavePos();
   S.vid.player = null;
   clearTimeout(p.hide);
+  if (p.hls) { try { p.hls.destroy(); } catch {} p.hls = null; }
   p.el.pause();
   p.el.removeAttribute('src');
   p.el.load();
