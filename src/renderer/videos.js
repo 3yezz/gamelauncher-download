@@ -140,22 +140,32 @@ function renderVidDetail() {
   if (!vid) { v.k = v.detail.back; v.detail = null; return renderVideos(); }
   const el = $('#videos'), eps = vid.episodes, pos = vidPositions();
   const next = vidNext(vid), resume = !!pos[vidPosKey(vid, next)];
-  const label = I18N.t(resume ? 'Reprendre' : 'Regarder') + (eps.length > 1 ? ` · ${eps[next].title || I18N.t('Épisode') + ' ' + (next + 1)}` : '');
+  const epLabel = (ep, i) => ep?.title || `${I18N.t('Épisode')} ${ep?.number || i + 1}`;
+  const label = I18N.t(resume ? 'Reprendre' : 'Regarder') + (eps.length > 1 ? ` · ${epLabel(eps[next], next)}` : '');
   const bar = (i) => { const p = pos[vidPosKey(vid, i)]; return p ? `<i class="vd-seen" style="width:${Math.round(p.t / p.d * 100)}%"></i>` : ''; };
+  // Regroupement par saison ; saison affichée par défaut = celle de l'épisode à reprendre.
+  const seasons = [...new Set(eps.map((e) => e.season || 1))].sort((a, b) => a - b);
+  if (v.detail.season == null) v.detail.season = (eps[next] && eps[next].season) || seasons[0] || 1;
+  const cur = v.detail.season;
+  // On conserve l'index GLOBAL de chaque épisode (pour la lecture) tout en
+  // n'affichant que ceux de la saison courante.
+  const seasonEps = eps.map((ep, i) => ({ ep, i })).filter((x) => (x.ep.season || 1) === cur);
   el.innerHTML = `<div class="dt vd-dt">
     <div class="dt-bg" style="--img:url('${esc(vid.banner || vid.poster)}')"></div>
     <div class="dt-over">
       <div class="dt-cover" style="--img:url('${esc(vid.poster)}')"></div>
       <h1>${esc(vid.title)}</h1>
-      <p class="vd-meta">${esc([vid.category, vid.year, fmtDuration(vid.duration)].filter(Boolean).join(' · '))}</p>
+      <p class="vd-meta">${esc([vid.category, vid.year, seasons.length > 1 ? `${seasons.length} ${I18N.t('saisons')}` : '', fmtDuration(vid.duration)].filter(Boolean).join(' · '))}</p>
       ${vid.description ? `<p class="vd-desc">${esc(vid.description)}</p>` : ''}
       <div class="vd-actions">${eps.length
         ? `<button class="btn primary vd-play" data-k="play">${ico('play')} ${esc(label)}</button>`
         : vid._loading
           ? `<p class="vd-meta">${esc(I18N.t('Chargement…'))}</p>`
           : `<p class="vd-meta">${esc(vid._error ? I18N.t('Lecture impossible : vidéo introuvable ou format non pris en charge.') : I18N.t("Cette vidéo n'a pas encore d'adresse de lecture."))}</p>`}</div>
-      ${eps.length > 1 ? `<h3 class="vd-eph">${eps.length} ${esc(I18N.t('épisodes'))}</h3>
-        <div class="vd-eplist">${eps.map((ep, i) => `<button class="vd-ep" data-k="ep:${i}">${ep.poster ? `<span class="vd-epimg" style="--img:url('${esc(ep.poster)}')">${bar(i)}</span>` : `<span class="vd-epnum">${i + 1}${bar(i)}</span>`}<span class="vd-eptxt"><b>${esc(ep.title || `${I18N.t('Épisode')} ${i + 1}`)}</b><small>${esc(fmtDuration(ep.duration))}</small></span></button>`).join('')}</div>` : ''}
+      ${eps.length > 1 ? `
+        ${seasons.length > 1 ? `<div class="vd-seasons">${seasons.map((s) => `<button class="vd-season${s === cur ? ' on' : ''}" data-k="season:${s}">${esc(I18N.t('Saison'))} ${s}</button>`).join('')}</div>` : ''}
+        <h3 class="vd-eph">${seasonEps.length} ${esc(I18N.t('épisodes'))}</h3>
+        <div class="vd-eplist">${seasonEps.map(({ ep, i }) => `<button class="vd-ep" data-k="ep:${i}">${ep.poster ? `<span class="vd-epimg" style="--img:url('${esc(ep.poster)}')">${bar(i)}</span>` : `<span class="vd-epnum">${ep.number || i + 1}${bar(i)}</span>`}<span class="vd-eptxt"><b>${esc(epLabel(ep, i))}</b><small>${esc(fmtDuration(ep.duration))}</small></span></button>`).join('')}</div>` : ''}
     </div>
   </div>`;
   vidFocusEl(false);
@@ -418,6 +428,7 @@ function vidOpenKey(k) {
   if (k === 'url') return askVideoServer();
   if (k === 'recheck') return loadVideos(true);
   if (k === 'play') { const g = vidGame(S.vid.detail.id); sfx.select(); return vidPlay(vidNext(g)); }
+  if (k.startsWith('season:')) { S.vid.detail.season = Number(k.slice(7)); sfx.select(); renderVideos(); updateUI(); return; }
   if (k.startsWith('ep:')) { sfx.select(); return vidPlay(Number(k.slice(3))); }
 }
 

@@ -1081,6 +1081,10 @@ body.vid-on .hints { z-index: 46; }
 .vd-actions { display: flex; gap: calc(var(--u) * 16); margin-top: calc(var(--u) * 40); }
 .vd-play { display: inline-flex; align-items: center; gap: calc(var(--u) * 12); font-size: max(16px, calc(var(--u) * 28)); font-weight: 700; padding: calc(var(--u) * 14) calc(var(--u) * 36); }
 .vd-play .svg-ico { width: max(20px, calc(var(--u) * 36)); height: max(20px, calc(var(--u) * 36)); }
+.vd-seasons { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 10); margin: calc(var(--u) * 34) 0 0; }
+.vd-season { border: 0; border-radius: 999px; background: #1d2129; color: #c3c7ce; padding: calc(var(--u) * 8) calc(var(--u) * 20); font-size: max(14px, calc(var(--u) * 24)); font-weight: 600; transition: background .12s, color .12s; }
+.vd-season:hover { background: #262c37; }
+.vd-season.on { background: #fff; color: #11151c; }
 .vd-eph { margin: calc(var(--u) * 40) 0 calc(var(--u) * 14); font-size: max(18px, calc(var(--u) * 30)); font-weight: 600; }
 .vd-eplist { display: flex; flex-direction: column; gap: calc(var(--u) * 10); max-width: 62%; }
 .vd-ep { display: flex; align-items: center; gap: calc(var(--u) * 18); border: 0; border-radius: calc(var(--u) * 8); background: #1d2129; padding: calc(var(--u) * 10); transition: background .12s; }

@@ -93,9 +93,20 @@ module.exports = function videos({ app, ipcMain, send, fromWin, getLibrary, save
     try {
       const raw = await serverCall('video', { id });
       if (!raw || raw.error) return { error: raw?.error || 'introuvable', episodes: [] };
+      // On garde season/number (nécessaires pour grouper par saison côté UI).
+      const episodes = (Array.isArray(raw.episodes) ? raw.episodes : [])
+        .map((e) => ({
+          season: Number(e.season) || 1,
+          number: Number(e.number) || 0,
+          title: String(e.title || ''),
+          poster: String(e.poster || ''),
+          duration: Number(e.duration) || 0,
+          url: playable(e.url),
+        }))
+        .filter((e) => e.url);
       return {
         seasons: Array.isArray(raw.seasons) ? raw.seasons : [],
-        episodes: episodesOf(raw),
+        episodes,
         description: String(raw.description || ''),
         banner: String(raw.banner || raw.poster || ''),
       };
