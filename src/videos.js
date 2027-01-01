@@ -91,7 +91,9 @@ module.exports = function videos({ app, ipcMain, send, fromWin, getLibrary, save
   async function loadVideoDetail(id) {
     if (!id) return null;
     try {
-      const raw = await serverCall('video', { id });
+      // NB : le champ d'install est « id »/« secret » ; l'id de la vidéo voyage
+      // donc sous « videoId » pour ne pas écraser l'id d'installation.
+      const raw = await serverCall('video', { videoId: id });
       if (!raw || raw.error) return { error: raw?.error || 'introuvable', episodes: [] };
       // On garde season/number (nécessaires pour grouper par saison côté UI).
       const episodes = (Array.isArray(raw.episodes) ? raw.episodes : [])
