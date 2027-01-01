@@ -121,7 +121,7 @@ function recapSlides(d) {
   }
   const by = {};
   for (const g of games) by[game(g).source] = (by[game(g).source] || 0) + 1;
-  const plats = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([id, c]) => ({ id, c, label: TABS.find((t) => t.id === id)?.label || 'PC', color: SOURCE_COLORS[id] || DEFAULT_COLOR }));
+  const plats = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([id, c]) => ({ id, c, label: PLATS.find((t) => t.id === id)?.label || 'PC', color: SOURCE_COLORS[id] || DEFAULT_COLOR }));
   add('Vos plateformes', 'dark', `<p class="rc-eye">Là où vous jouez</p><h2>Team <em>${esc(plats[0].label)}</em></h2>
     <div class="rc-split">${plats.map((p) => `<span style="flex:${p.c};background:${p.color}"></span>`).join('')}</div>
     <ul class="rc-legend">${plats.slice(0, 6).map((p) => `<li><i style="background:${p.color}"></i>${esc(p.label)}<b>${plural(p.c, 'jeu', 'jeux')}</b></li>`).join('')}</ul>

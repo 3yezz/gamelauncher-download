@@ -30,31 +30,37 @@ const SOURCE_COLORS = {
   console: '#0b5d0b', // vert Xbox foncé
 };
 const SRC = { console: 'CONSOLE XBOX', steam: 'STEAM', epic: 'EPIC', manual: localPlatform, switch2: 'SWITCH 2', xbox: 'XBOX', cloud: 'CLOUD', gba: 'GBA', gamecube: 'GAMECUBE', wii: 'WII', ps2: 'PS2' };
+// Sections (panneau de gauche)
 const TABS = [
   { id: 'all', label: 'Accueil', icon: 'home' },
-  { id: 'lib', label: 'Tous les jeux', icon: 'books' },
+  { id: 'lib', label: 'Jeux installés', icon: 'gamepad' },
   { id: 'fav', label: 'Favoris', icon: 'star' },
-  { id: 'steam', label: 'Steam', icon: 'steam' },
-  { id: 'epic', label: 'Epic', icon: 'epic' },
-  { id: 'xbox', opt: api.isMac, label: 'Xbox', icon: 'xbox' },
-  { id: 'cloud', label: 'Cloud', icon: 'cloud' },
-  { id: 'manual', label: localPlatform, icon: 'pc' },
-  { id: 'switch2', label: 'Switch 2', icon: 'switch' },
-  // onglets affichés seulement s'ils contiennent des jeux
-  { id: 'ps2', label: 'PS2', opt: true, icon: 'playstation' },
-  { id: 'wii', label: 'Wii', opt: true, icon: 'wii' },
-  { id: 'gamecube', label: 'GameCube', opt: true, icon: 'gamecube' },
-  { id: 'gba', label: 'GBA', opt: true, icon: 'gba' },
-  { id: 'console', label: 'Sur console', opt: true, icon: 'console' },
+  { id: 'hist', label: 'Historique de jeu', icon: 'clock' },
+  { id: 'full', label: 'Bibliothèque complète', icon: 'books' },
 ];
-const tabVisible = (t, i) => !t.opt || i === S.tab || S.games.some((g) => g.source === t.id) || S.store?.some((g) => g.source === t.id);
-const SORTS = [['name', 'Nom'], ['recent', 'Dernière session'], ['playtime', 'Temps de jeu'], ['added', "Date d'ajout"]];
+// Plateformes, en haut de la bibliothèque : seulement celles qui ont des jeux dans la section
+const PLATS = [
+  { id: 'all', label: 'Tous les jeux' },
+  { id: 'steam', label: 'Steam' },
+  { id: 'epic', label: 'Epic' },
+  { id: 'xbox', label: 'Xbox' },
+  { id: 'gamepass', label: 'Game Pass' },
+  { id: 'cloud', label: 'Cloud' },
+  { id: 'manual', label: localPlatform },
+  { id: 'switch2', label: 'Switch 2' },
+  { id: 'ps2', label: 'PS2' },
+  { id: 'wii', label: 'Wii' },
+  { id: 'gamecube', label: 'GameCube' },
+  { id: 'gba', label: 'GBA' },
+  { id: 'console', label: 'Sur console' },
+];
+const SORTS = [['name', 'Trier de A à Z'], ['recent', 'Dernière session'], ['playtime', 'Temps de jeu'], ['added', "Date d'ajout"]];
 
 const S = {
   games: [], list: [], sel: 0,
   running: new Set(), settings: {},
-  tab: 0, sort: 1,
-  zone: 'games', zi: 0, // zone active (games, top et cards sur l'accueil, side ailleurs) et bouton visé
+  tab: 0, sort: 0, plat: 'all', filter: 0, drop: null, // voir library.js
+  zone: 'games', zi: 0, // zone active (games, top, et cards sur l'accueil ; side, plats, tools, drop ailleurs) et bouton visé
   mode: 'shelf',      // shelf | closed | open | cart
   overlay: null,      // null | menu | booklet | modal
   focus: null, busy: false,
@@ -265,6 +271,7 @@ function buildTile(g) {
     ${S.running.has(g.id) ? '<span class="t-run"></span>' : ''}
     ${g.favorite ? `<span class="t-badge fav">${ico('star-full')}</span>` : ''}
     ${badge ? `<span class="t-badge">${ico(badge)}</span>` : ''}
+    <span class="t-src">${g.origin === 'gamepass' ? 'GAME PASS' : SRC[g.source] || 'PC'}</span>
     <div class="t-label"><b>${esc(g.name)}</b><small>${esc(subText(g))}</small></div>`;
   paintArt(el, g);
   return el;
@@ -280,9 +287,10 @@ function metrics() {
       fit: Math.max(1, Math.floor((W - 220 * u - 96 * u) / step)),
     };
   }
-  const x0 = Math.max(68, 150 * u) + 40 * u, y0 = Math.max(112, 160 * u), gap = 24 * u;
+  // mêmes mesures que --side et --grid-top dans le CSS
+  const x0 = Math.max(225, 400 * u) + 50 * u, y0 = searching() ? Math.max(112, 160 * u) : Math.max(206, 320 * u), gap = 24 * u;
   const room = W - x0 - 50 * u;
-  const cols = Math.max(2, Math.floor((room + gap) / (Math.max(116, 190 * u) + gap)));
+  const cols = Math.max(2, Math.floor((room + gap) / (Math.max(116, 180 * u) + gap)));
   const w = (room - gap * (cols - 1)) / cols, h = w * 1.5;
   return { home: false, x0, y0, gap, cols, w, h, fit: Math.max(1, Math.floor((H - y0 - 60 + gap) / (h + gap))) };
 }
@@ -290,8 +298,9 @@ function metrics() {
 function renderShelf() {
   const m = metrics();
   document.body.classList.toggle('home', m.home);
+  document.body.classList.toggle('lib-search', searching());
   syncWall();
-  if (m.home ? S.zone === 'side' : S.zone === 'top' || S.zone === 'cards') S.zone = 'games';
+  if (m.home ? !['games', 'top', 'cards'].includes(S.zone) : S.zone === 'cards') S.zone = 'games';
   let place, lo, hi;
   if (m.home) {
     const first = clamp(S.sel - 4, 0, Math.max(0, S.list.length - m.fit));
@@ -339,12 +348,17 @@ function renderShelf() {
 }
 
 // ----- Zones : jeux, barre du haut, cartes, barre latérale -----
-const ZONES = { top: '#topnav button, .status button', cards: '#cards button', side: '#tabs button' };
-const zoneItems = () => (ZONES[S.zone] ? [...document.querySelectorAll(ZONES[S.zone])] : []);
+const ZONES = { top: '#topnav button, .status button', cards: '#cards button', side: '#tabs button', plats: '#lib-plats button', tools: '#lib-tools [data-tool]', drop: '.lib-drop button' };
+// boutons visibles d'une zone
+const zoneItems = (z = S.zone) => (ZONES[z] ? [...document.querySelectorAll(ZONES[z])].filter((b) => b.offsetParent) : []);
 function paintFocus() {
   document.querySelectorAll('.foc:not(#set-nav .foc)').forEach((b) => b.classList.remove('foc'));
   if (S.cons) paintConsoleFocus();
-  else zoneItems()[S.zi]?.classList.add('foc');
+  else {
+    const b = zoneItems()[S.zi];
+    b?.classList.add('foc');
+    if (S.zone === 'plats') b?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
   document.body.classList.toggle('in-games', S.zone === 'games');
 }
 function setZone(z, i = 0) {
@@ -362,12 +376,17 @@ function nav(btn) {
   const n = S.list.length;
   if (S.zone !== 'games') {
     const last = zoneItems().length - 1;
-    const [prev, next] = S.zone === 'side' ? ['UP', 'DOWN'] : ['LEFT', 'RIGHT'];
+    const [prev, next] = S.zone === 'side' || S.zone === 'drop' ? ['UP', 'DOWN'] : ['LEFT', 'RIGHT'];
     if (btn === prev || btn === next) {
       const i = clamp(S.zi + (btn === next ? 1 : -1), 0, last);
       if (i !== S.zi) setZone(S.zone, i);
+      else if (btn === 'LEFT' && !isHome()) enterSide();
     } else if (S.zone === 'side') {
-      if (btn === 'RIGHT' && n) setZone('games');
+      if (btn === 'RIGHT') setZone(n ? 'games' : 'plats');
+    } else if (S.zone === 'drop') {
+      if (btn === 'LEFT' || btn === 'RIGHT') closeDrop();
+    } else if (!isHome()) {
+      libStep(btn === 'UP' ? -1 : 1);
     } else if (S.zone === 'top' && btn === 'DOWN') setZone(n ? 'games' : 'cards');
     else if (S.zone === 'cards' && btn === 'UP') setZone(n ? 'games' : 'top');
     return;
@@ -382,16 +401,19 @@ function nav(btn) {
   const { cols } = metrics(), col = S.sel % cols, row = Math.floor(S.sel / cols);
   if (btn === 'LEFT') { if (col) move(-1); else enterSide(); }
   if (btn === 'RIGHT' && col < cols - 1) move(1);
-  if (btn === 'UP' && row) move(-cols);
+  if (btn === 'UP') { if (row) move(-cols); else libStep(-1); }
   if (btn === 'DOWN' && row < Math.floor((n - 1) / cols)) move(cols);
 }
 
 // Boutons de l'interface : <button data-do="…">
+// id : une section, ou une plateforme (ouverte dans la bibliothèque complète)
 function goTab(id) {
-  const i = TABS.findIndex((t) => t.id === id);
+  const plat = !TABS.some((t) => t.id === id) && PLATS.some((p) => p.id === id) ? id : 'all';
+  const i = TABS.findIndex((t) => t.id === (plat === 'all' ? id : 'full'));
   if (i < 0) return;
-  S.zone = 'games';
-  switchTab(i - S.tab);
+  Object.assign(S, { tab: i, plat, filter: 0, drop: null, zone: 'games', query: '', sel: 0, top: 0 }); // quitte aussi la recherche
+  sfx.move();
+  rebuildList();
 }
 const DO = {
   lib: () => goTab('lib'),
@@ -399,6 +421,8 @@ const DO = {
   search: () => openSearch(),
   refresh: () => refreshAll(true),
   menu: () => openMenu(),
+  account: () => openMenu('set:account'),
+  manage: () => openMenu('set:library'),
   consoles: () => openConsoles(),
   recap: () => openRecap(),
   shop: () => openShop(),
@@ -459,31 +483,21 @@ function updateHero(g) {
 }
 
 function rebuildList(keepId) {
-  const f = TABS[S.tab].id;
   const q = (S.query || '').trim();
   let l = [...S.games];
   // recherche : dans tous les jeux (installés, bibliothèques, Game Pass, Cloud, console), quel que soit l'onglet
   if (q) l = [...l, ...S.store.filter((g) => g.source === 'cloud' || g.source === 'console' || S.settings.showStore !== false)]
     .filter((g) => matchQuery(g.name, q));
-  else if (f === 'fav') l = l.filter((g) => g.favorite);
-  else if (f !== 'all' && f !== 'lib') l = l.filter((g) => g.source === f);
   const key = SORTS[S.sort][0];
   const cmp = {
-    name: (a, b) => a.name.localeCompare(b.name, I18N.lang),
-    recent: (a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0) || a.name.localeCompare(b.name, I18N.lang),
-    playtime: (a, b) => (b.playtime || 0) - (a.playtime || 0),
-    added: (a, b) => (b.addedAt || 0) - (a.addedAt || 0),
+    name: byName,
+    recent: byPlayed,
+    playtime: (a, b) => (b.playtime || 0) - (a.playtime || 0) || byName(a, b),
+    added: (a, b) => (b.addedAt || 0) - (a.addedAt || 0) || byName(a, b),
   }[key];
   // résultats de recherche : jeux installés, puis vos bibliothèques, puis le Game Pass
   const rank = (g) => (!g.notInstalled ? 0 : g.origin === 'gamepass' ? 2 : 1);
-  S.list = q ? l.sort((a, b) => rank(a) - rank(b) || cmp(a, b)) : l.sort(cmp);
-  // jeux non installés (bibliothèque Steam, Game Pass) : à la suite, dans leur onglet seulement
-  if (!q && (f === 'cloud' || f === 'console' || ((f === 'steam' || f === 'xbox') && S.settings.showStore !== false))) {
-    // vos jeux (bibliothèque) d'abord, puis le catalogue Game Pass
-    const rank = (g) => (g.origin === 'gamepass' ? 1 : 0);
-    S.list.push(...S.store.filter((g) => g.source === f)
-      .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, I18N.lang)));
-  }
+  S.list = q ? l.sort((a, b) => rank(a) - rank(b) || cmp(a, b)) : isHome() ? homeList() : libraryList(cmp);
   const i = keepId ? S.list.findIndex((g) => g.id === keepId) : -1;
   S.sel = i >= 0 ? i : clamp(S.sel, 0, Math.max(0, S.list.length - 1));
   for (const el of shelfEls.values()) el.remove();
@@ -492,8 +506,9 @@ function rebuildList(keepId) {
   $('#empty h2').textContent = q ? 'Aucun résultat' : 'Aucun jeu ici';
   $('#empty p').textContent = q ? `Aucun jeu ne correspond à « ${q} ».`
     : 'Ouvrez le menu pour ajouter un jeu ou scanner Steam / Epic / Xbox.';
+  renderLibHead();
   renderShelf();
-  renderTabs(); // onglets optionnels (ex. « Sur console ») selon les jeux chargés
+  renderTabs(); // nombre de jeux de chaque section
   renderSearch();
 }
 
@@ -637,23 +652,9 @@ function move(d) {
   renderShelf();
 }
 
-function switchTab(d) {
-  const id = current()?.id;
-  S.query = ''; // changer d'onglet quitte la recherche
-  S.sel = 0;
-  S.top = 0;
-  if (Math.abs(d) > 1) S.tab += d; // accès direct
-  else if (d) do S.tab = (S.tab + d + TABS.length) % TABS.length;
-  while (!tabVisible(TABS[S.tab], -1));
-  sfx.move();
-  renderTabs();
-  rebuildList(id);
-}
-
 function cycleSort() {
   S.sort = (S.sort + 1) % SORTS.length;
   sfx.select();
-  toast(`Tri : ${SORTS[S.sort][1]}`);
   rebuildList(current()?.id);
 }
 
@@ -724,6 +725,7 @@ async function installCurrent(g = current()) {
     }
     await api.storeInstall(g.source, g.appId);
     if (g.source !== 'cloud') installAsked = true;
+    else { S.store = await api.storeList(); refreshShelf(); } // ce jeu passe en tête de l'accueil
     if (g.source === 'cloud') {
       if (cloudMode() !== 'launcher') toast(cloudMode() === 'xboxapp'
         ? `« ${g.name} » s'ouvre dans l'application Xbox : choisissez Jouer (Cloud)`
@@ -962,6 +964,8 @@ async function play(id) {
     if (local) local.lastPlayed = g.lastPlayed;
     sfx.launch();
     updateUI();
+    refreshShelf(); // ce jeu passe en tête de l'accueil
+    saveLook();
     return true;
   } catch (e) {
     hideLaunch();
@@ -1288,6 +1292,7 @@ function settingsCatItems(cat) {
       { section: 'Affichage' },
       !S.consoleMode && { label: 'Plein écran', desc: 'Raccourci : F11', toggle: document.body.classList.contains('fullscreen'), act: toggleFullscreen, keep: true },
       !S.consoleMode && !api.isMac && { label: 'Navigateur par défaut', desc: 'Ouvrir les liens web dans Game Launcher (réglage Windows)', act: () => api.browserDefault() },
+      { label: 'Couleur de l’interface', desc: 'Automatique : la couleur dominante de votre avatar Xbox', value: accentName(), cycle: true, act: cycleAccent, keep: true },
       { label: 'Réduire le lanceur pendant le jeu', desc: 'Le lanceur se met de côté quand un jeu démarre', toggle: st.minimizeOnLaunch !== false, act: toggleMinimize, keep: true },
       ...(S.consoleMode && !S.settingsOnly ? [{ section: 'Console' }, ...powerItems()] : [{ section: 'Fermer' }, { icon: 'power', label: S.settingsOnly ? 'Fermer les paramètres' : 'Quitter Game Launcher', act: () => window.close() }]),
     ],
@@ -1295,7 +1300,7 @@ function settingsCatItems(cat) {
       ...libraryItems(),
       { section: 'Jeux et onglets affichés' },
       { note: 'Les jeux non installés apparaissent grisés ; A permet de les télécharger ou d’y jouer.' },
-      { label: 'Jeux non installés', desc: api.isMac ? 'Dans Steam' : 'Dans les onglets Steam et Xbox', toggle: st.showStore !== false, act: toggleStore, keep: true },
+      { label: 'Jeux non installés', desc: api.isMac ? 'Dans Steam' : 'Steam et Xbox, dans la bibliothèque complète', toggle: st.showStore !== false, act: toggleStore, keep: true },
       !api.isMac && { label: 'Ma bibliothèque Xbox', desc: 'Les jeux achetés sur votre compte Xbox', toggle: st.showXboxLibrary !== false, act: toggleXboxLibrary, keep: true },
       { label: api.isMac ? 'Jeux Game Pass dans le Cloud' : 'Catalogue PC Game Pass', desc: 'Les jeux inclus dans l’abonnement', toggle: st.showGamePass !== false, act: toggleGamePass, keep: true },
       { label: 'Onglet Cloud', desc: 'Les jeux jouables en Cloud Gaming', toggle: st.showCloud !== false, act: toggleCloud, keep: true },
@@ -1690,7 +1695,7 @@ async function refreshStore(force) {
 }
 async function toggleStore() {
   S.settings = await api.setSettings({ showStore: S.settings.showStore === false });
-  toast(S.settings.showStore ? 'Jeux non installés affichés (onglets Steam et Xbox)' : 'Jeux non installés masqués');
+  toast(S.settings.showStore ? 'Jeux non installés affichés dans la bibliothèque complète' : 'Jeux non installés masqués');
   rebuildList(current()?.id);
 }
 async function toggleConsole() {
@@ -1725,9 +1730,8 @@ async function addConsoleGame() {
     S.settings = r.settings;
     S.store = r.catalog;
     toast(`« ${r.name} » ajouté à l'onglet Sur console`);
-    // on affiche l'onglet « Sur console » sur le jeu ajouté
-    const t = TABS.findIndex((x) => x.id === 'console');
-    if (S.mode === 'shelf' && t !== S.tab) { S.tab = t; }
+    // on affiche les jeux « Sur console », sur le jeu ajouté
+    if (S.mode === 'shelf') Object.assign(S, { tab: TABS.findIndex((x) => x.id === 'full'), plat: 'console', filter: 0 });
     rebuildList(`dl:console:${r.appId}`);
   } catch (e) {
     toast(cleanErr(e), true, 6000);
@@ -1821,7 +1825,8 @@ function applyPendingArt() {
   S.games = games;
   const changed = games.filter((g) => old.get(g.id)?.cover !== g.cover || old.get(g.id)?.hero !== g.hero);
   for (const g of changed) delete S.art[g.id];
-  if (!sameSet) return rebuildList(current()?.id); // des jeux ont été ajoutés ou retirés entre-temps
+  // des jeux ont été ajoutés ou retirés entre-temps, ou l'ordre des derniers jeux joués a changé
+  if (!sameSet || (isHome() && homeList().some((g, i) => g.id !== S.list[i]?.id))) return rebuildList(current()?.id);
   // mise à jour sur place : seules les pochettes qui ont changé sont repeintes,
   // sans reconstruire l'étagère ni les onglets (sinon tout « clignote » à chaque pochette)
   const byId = new Map(games.map((g) => [g.id, g]));
@@ -2027,7 +2032,7 @@ async function addScanFolder() {
   S.games = r.games;
   S.settings = r.settings;
   const first = r.added ? S.games[S.games.length - 1] : null;
-  if (first) switchTab(TABS.findIndex((t) => t.id === 'manual') - S.tab);
+  if (first) goTab('manual');
   rebuildList(first?.id || current()?.id);
   if (S.overlay === 'menu') renderMenu();
   toast(r.added ? `${r.added} jeu(x) trouvé(s) dans ${r.dir} — ajoutés à l’onglet ${localPlatform} !`
@@ -2354,6 +2359,9 @@ function glyph(btn, extra = '') {
   return `<span class="glyph g-${btn} ${extra}">${cap}</span>`;
 }
 
+const canSort = () => !isHome() && (searching() || section() !== 'hist');
+const backAction = () => S.query ? { btn: 'B', label: 'Quitter la recherche', act: clearSearch } : !isHome() && { btn: 'B', label: 'Accueil', act: () => goTab('all') };
+
 function actionsFor() {
   if (S.overlay === 'files') return filesActions();
   if (S.overlay === 'kbd') return keyboardActions();
@@ -2397,11 +2405,15 @@ function actionsFor() {
       { btn: 'B', label: 'Annuler', act: () => closeSearch(false) },
     ];
   if (S.overlay) return [];
+  if (S.mode === 'shelf' && S.zone === 'drop') return [
+    { btn: 'A', label: 'Choisir', act: () => zoneItems()[S.zi]?.click() },
+    { btn: 'B', label: 'Fermer', act: closeDrop },
+  ];
   if (S.mode === 'shelf' && S.zone !== 'games') return [
     { btn: 'A', label: 'Ouvrir', act: () => zoneItems()[S.zi]?.click() },
     { btn: 'B', label: 'Revenir aux jeux', act: () => setZone('games') },
-    { btn: 'LB', act: () => switchTab(-1) },
-    { btn: 'RB', glyphs: ['LB', 'RB'], label: 'Catégorie', act: () => switchTab(1) },
+    { btn: 'LB', act: () => cyclePlat(-1) },
+    { btn: 'RB', glyphs: ['LB', 'RB'], label: 'Catégorie', act: () => cyclePlat(1) },
     { btn: 'START', label: 'Paramètres', act: () => openMenu() },
   ];
   const has = S.list.length > 0;
@@ -2410,24 +2422,24 @@ function actionsFor() {
       if (current()?.notInstalled) return [
         { btn: 'A', label: 'Ouvrir', act: quickPlay },
         current().source === 'console' && { btn: 'X', label: 'Installer sur la console', act: () => consoleOpen('install') },
-        S.query && { btn: 'B', label: 'Quitter la recherche', act: clearSearch },
+        backAction(),
         { btn: 'LT', label: 'Rechercher', act: openSearch },
         S.list.length > 1 && { btn: 'Y', label: 'Mélanger', act: shuffle },
-        { btn: 'LB', act: () => switchTab(-1) },
-        { btn: 'RB', glyphs: ['LB', 'RB'], label: 'Catégorie', act: () => switchTab(1) },
-        { btn: 'SELECT', label: 'Trier', act: cycleSort },
+        { btn: 'LB', act: () => cyclePlat(-1) },
+        { btn: 'RB', glyphs: ['LB', 'RB'], label: 'Catégorie', act: () => cyclePlat(1) },
+        canSort() && { btn: 'SELECT', label: 'Trier', act: cycleSort },
         { btn: 'DEL', label: 'Masquer', act: () => remove(current().id), kbOnly: true },
         { btn: 'START', label: 'Paramètres', act: () => openMenu() },
       ].filter(Boolean);
       return [
         has && { btn: 'A', label: 'Ouvrir', act: quickPlay },
         has && { btn: 'X', label: 'Voir le boîtier', act: enterInspect },
-        S.query && { btn: 'B', label: 'Quitter la recherche', act: clearSearch },
+        backAction(),
         { btn: 'LT', label: 'Rechercher', act: openSearch },
         S.list.length > 1 && { btn: 'Y', label: 'Mélanger', act: shuffle },
-        { btn: 'LB', act: () => switchTab(-1) },
-        { btn: 'RB', glyphs: ['LB', 'RB'], label: 'Catégorie', act: () => switchTab(1) },
-        has && { btn: 'SELECT', label: 'Trier', act: cycleSort },
+        { btn: 'LB', act: () => cyclePlat(-1) },
+        { btn: 'RB', glyphs: ['LB', 'RB'], label: 'Catégorie', act: () => cyclePlat(1) },
+        has && canSort() && { btn: 'SELECT', label: 'Trier', act: cycleSort },
         has && { btn: 'DEL', label: 'Retirer', act: () => remove(current().id), kbOnly: true },
         { btn: 'START', label: 'Paramètres', act: () => openMenu() },
       ].filter(Boolean);
@@ -2477,8 +2489,9 @@ function renderHints() {
 
 function renderTabs() {
   const item = (attrs, icon, label) => `<button ${attrs} title="${label}" aria-label="${label}">${ico(icon)}</button>`;
-  const html = item('data-do="search"', 'search', 'Rechercher (F)')
-    + TABS.map((t, i) => (tabVisible(t, i) ? item(`class="${!S.cons && i === S.tab ? 'on' : ''}" data-tab="${i}"`, t.icon, t.label) : '')).join('')
+  // panneau de la bibliothèque ; sur la page des consoles, la barre étroite d'icônes
+  const html = !S.cons ? sideHtml() : item('data-do="search"', 'search', 'Rechercher (F)')
+    + TABS.map((t, i) => item(`data-tab="${i}"`, t.icon, t.label)).join('')
     + '<hr>' + item(S.cons ? 'data-do="consoles" class="on" aria-current="page"' : 'data-do="consoles"', 'tv', 'Mes consoles Xbox') + item('data-do="shop"', 'download', 'Boutique') + item('data-do="videos"', 'film', 'Vidéos') + item('data-do="web"', 'globe', 'Navigateur') + item('data-do="refresh"', 'refresh', api.isMac ? 'Rafraîchir (⌘R)' : 'Rafraîchir (F5)')
     + item('data-do="menu"', 'gear', 'Paramètres (M)');
   // inchangé : on ne touche à rien (sinon l'animation se rejoue)
@@ -2514,7 +2527,7 @@ function updateUI() {
   $('#cap-title').textContent = g ? g.name : '';
   $('#cap-sub').textContent = subText(g);
   const n = S.list.length;
-  $('#section').innerHTML = `${(S.query || '').trim() ? 'Recherche' : TABS[S.tab].label}<small>${n} jeu${n > 1 ? 'x' : ''} · ${SORTS[S.sort][1]}</small>`;
+  $('#section').innerHTML = searching() ? `Recherche<small>${n} jeu${n > 1 ? 'x' : ''}</small>` : TABS[S.tab].label;
   if (S.cons) consoleHeading();
   if (S.mode === 'shelf') updateHero(g);
   renderHints();
@@ -2819,6 +2832,7 @@ api.onStatus(({ id, running, playtime, error }) => {
     requestAnimationFrame(pollPad);
     return openMenu('set:wifi');
   }
+  applyAccent(); // couleur de l'avatar retenue la dernière fois ; relue avec le profil
   loadWall();
   S.store = await api.storeList();
   refreshStore(false); // en arrière-plan, une fois par jour
@@ -2829,6 +2843,8 @@ api.onStatus(({ id, running, playtime, error }) => {
   renderTabs();
   rebuildList();
   requestAnimationFrame(pollPad);
+  loadAccount().catch(() => {});
+  loadStorage();
   if (!games.length) scan();
   else newGamesArt(); // jeux Switch 2 ajoutés au démarrage, etc.
 })();

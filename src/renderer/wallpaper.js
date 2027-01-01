@@ -8,6 +8,7 @@ async function loadWall() {
   $('#wall').replaceChildren();
   document.body.classList.toggle('wall-on', !!S.wall);
   syncWall();
+  saveLook();
 }
 // Affiche le fond seulement quand on le voit : rien ne tourne pendant un jeu ou dans un onglet sans fond
 function syncWall() {

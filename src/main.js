@@ -433,6 +433,17 @@ async function storeProducts(ids, pcOnly, gamesOnly) {
   return out;
 }
 
+// Nouveau catalogue Cloud : garde la dernière session et le temps de jeu notés sur l'ancien
+function keepPlayed(before = [], games) {
+  const old = new Map(before.map((g) => [g.appId, g]));
+  for (const g of games) {
+    const o = old.get(g.appId);
+    if (o?.lastPlayed) g.lastPlayed = o.lastPlayed;
+    if (o?.playtime) g.playtime = o.playtime;
+  }
+  return games;
+}
+
 // Rafraîchit la liste des jeux non installés (une fois par jour, ou à la demande)
 async function refreshStore(force) {
   const cat = library.catalog || {};
@@ -460,7 +471,7 @@ async function refreshStore(force) {
       let ids = [];
       try { ids = xboxOwnedIds(true).sort(); } catch {}
       const same = cat.cloud && JSON.stringify(cat.cloud.ids) === JSON.stringify(ids) && cat.cloud.gp === (library.settings?.showGamePass !== false);
-      if (force || old('cloud') || !same) cat.cloud = { at: Date.now(), ids, gp: library.settings?.showGamePass !== false, games: await cloudCatalog() };
+      if (force || old('cloud') || !same) cat.cloud = { at: Date.now(), ids, gp: library.settings?.showGamePass !== false, games: keepPlayed(cat.cloud?.games, await cloudCatalog()) };
     } catch (e) {
       errors.push('Cloud Gaming : ' + e.message);
     }
@@ -2073,7 +2084,51 @@ async function xboxProfile() {
   const v = Object.fromEntries((p?.settings || []).map((s) => [s.id, s.value]));
   return { gamertag: v.Gamertag || 'Joueur Xbox', pic: httpsImage(v.GameDisplayPicRaw), score: Number(v.Gamerscore) || 0 };
 }
-ipcMain.handle('xboxaccount:profile', () => xboxProfile());
+// Image du joueur : en 256 px si le service d'images l'accepte, sinon l'image telle quelle
+async function avatarImage(url) {
+  const sized = new URL(url); sized.searchParams.set('w', '256'); sized.searchParams.set('h', '256');
+  let error = null;
+  for (const u of [sized.href, url]) {
+    try {
+      const r = await fetch(u, { signal: AbortSignal.timeout(15000) });
+      const type = (r.headers.get('content-type') || '').split(';')[0].trim();
+      if (r.ok && /^image\/(png|jpeg)$/.test(type)) return { type, data: Buffer.from(await r.arrayBuffer()) };
+      error = `HTTP ${r.status} ${type}`;
+    } catch (e) { error = e.message; }
+  }
+  return { error };
+}
+// Couleur dominante de l'avatar (couleur de l'interface), gardée dans les réglages et recalculée si l'image change
+async function avatarColor(pic) {
+  const st = library.settings || {};
+  if (pic && st.avatarPic === pic) return st.avatarColor || null;
+  let color = null;
+  if (pic) {
+    const { data } = await avatarImage(pic);
+    if (!data) return st.avatarColor || null; // hors ligne : la couleur précédente reste
+    const img = require('electron').nativeImage.createFromBuffer(data);
+    if (!img.isEmpty()) color = require('./avatarcolor').dominant(img.resize({ width: 64, height: 64 }).toBitmap());
+  }
+  library.settings = { ...library.settings, avatarPic: pic, avatarColor: color };
+  saveLibrary(library);
+  updateConsoleCard(); // le nouvel avatar aussi dans le choix du joueur de la console
+  return color;
+}
+ipcMain.handle('xboxaccount:profile', async () => {
+  const me = await xboxProfile();
+  return { ...me, color: await avatarColor(me.pic) };
+});
+// Espace des disques où sont les jeux (et du disque de Windows), pour le panneau de la bibliothèque
+ipcMain.handle('storage:get', async () => {
+  const roots = new Set([isMac ? '/' : path.parse(process.env.SystemRoot || 'C:\\Windows').root.toUpperCase()]);
+  if (!isMac) for (const g of library.games) {
+    const root = path.parse(g.exePath || g.romPath || g.installDir || '').root.toUpperCase();
+    if (/^[A-Z]:\\$/.test(root)) roots.add(root);
+  }
+  const late = new Promise((r) => setTimeout(r, 3000, null)); // disque réseau absent : on ne l'attend pas
+  const stats = await Promise.all([...roots].map((r) => Promise.race([fs.promises.statfs(r).catch(() => null), late])));
+  return stats.filter(Boolean).reduce((a, s) => ({ free: a.free + s.bavail * s.bsize, total: a.total + s.blocks * s.bsize }), { free: 0, total: 0 });
+});
 // Mode console : le compte Microsoft relié est montré dans le choix du joueur de la console. Celle-ci donne le fichier
 // (--console-card=) ; on y écrit le gamertag et l'image du joueur, et on l'efface à la déconnexion.
 const consoleCard = (process.argv.find((a) => a.startsWith('--console-card=')) || '').slice(15);
@@ -2082,19 +2137,8 @@ async function updateConsoleCard() {
   try {
     if (!xboxAccount.signedIn()) return fs.rmSync(consoleCard, { force: true });
     const me = await xboxProfile();
-    let pic = null, picError = me.pic ? null : 'pas d\'image dans le profil';
-    if (me.pic) {
-      // en 256 px si le service d'images l'accepte, sinon l'image telle quelle
-      const sized = new URL(me.pic); sized.searchParams.set('w', '256'); sized.searchParams.set('h', '256');
-      for (const u of [sized.href, me.pic]) {
-        try {
-          const r = await fetch(u);
-          const type = (r.headers.get('content-type') || '').split(';')[0].trim();
-          if (r.ok && /^image\/(png|jpeg)$/.test(type)) { pic = `data:${type};base64,` + Buffer.from(await r.arrayBuffer()).toString('base64'); break; }
-          picError = `HTTP ${r.status} ${type}`;
-        } catch (e) { picError = e.message; }
-      }
-    }
+    const img = me.pic ? await avatarImage(me.pic) : { error: 'pas d\'image dans le profil' };
+    const pic = img.data ? `data:${img.type};base64,` + img.data.toString('base64') : null, picError = img.error;
     fs.writeFileSync(consoleCard, JSON.stringify({ gamertag: me.gamertag, pic, ...(pic ? {} : { picError }) }));
   } catch (e) { console.error('Carte de la console :', e.message); } // hors ligne : la carte précédente reste
 }
@@ -2242,6 +2286,9 @@ function useWallpaper(w) {
   return library.settings;
 }
 ipcMain.handle('wall:get', () => wallpaper.current());
+// console : image du fond et couleur, montrées pendant l'ouverture de session de ce compte
+const consoleLook = consoleCard ? require('./consolelook')({ card: consoleCard, BrowserWindow, wallpaper, settings: () => library.settings || {} }) : null;
+ipcMain.handle('console:look', (_e, hero) => { consoleLook?.(typeof hero === 'string' ? hero : null); });
 ipcMain.handle('wall:engine', () => wallpaper.engine());
 ipcMain.handle('wall:use', (_e, file) => useWallpaper(wallpaper.fromEngine(file)));
 ipcMain.handle('wall:clear', () => useWallpaper(null));

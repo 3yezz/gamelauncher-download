@@ -155,10 +155,11 @@ async function loadAccount() {
   S.xbox = await api.xboxAccount();
   const show = () => S.overlay === 'menu' && isSettingsPage() && renderMenu();
   show();
-  if (!S.xbox.signedIn || (S.me && !S.me.error)) return;
+  if (!S.xbox.signedIn || (S.me && !S.me.error)) return syncAvatar();
   const me = await api.xboxProfile().catch((e) => ({ error: cleanErr(e) }));
   S.xbox = await api.xboxAccount(); // connexion expirée ou compte déconnecté entre-temps
   S.me = S.xbox.signedIn ? me : null;
+  syncAvatar();
   show();
 }
 function accountItems() {
