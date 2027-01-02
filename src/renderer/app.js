@@ -353,6 +353,7 @@ const zoneItems = (z = S.zone) => (ZONES[z] ? [...document.querySelectorAll(ZONE
 function paintFocus() {
   document.querySelectorAll('.foc:not(#set-nav .foc)').forEach((b) => b.classList.remove('foc'));
   if (S.cons) paintConsoleFocus();
+  else if (S.apps) paintAppsFocus();
   else zoneItems()[S.zi]?.classList.add('foc');
   document.body.classList.toggle('in-games', S.zone === 'games');
 }
@@ -453,6 +454,7 @@ const DO = {
   recap: () => openRecap(),
   shop: () => openShop(),
   videos: () => openVideos(),
+  apps: () => openApps(),
   web: () => api.browserOpen(),
   add: () => openMenu('add'),
   shuffle: () => { setZone('games'); shuffle(); },
@@ -463,12 +465,13 @@ function forceCloseOverlay() {
   const o = S.overlay;
   if (o === 'search') { closeSearch(false); return; }
   if (o === 'consoles') { S.cons = null; S.overlay = null; document.body.classList.remove('consoles-on'); $('#consoles').classList.add('hidden'); renderTabs(); }
+  if (o === 'apps') clearApps();
   if (o === 'shop') { S.shop = null; S.overlay = null; clearInterval(typeof shopTimer !== 'undefined' ? shopTimer : 0); document.body.classList.remove('shop-on'); $('#shop').classList.add('hidden'); }
   if (o === 'videos') { vidStop(); S.vid = null; S.overlay = null; clearInterval(typeof vidTimer !== 'undefined' ? vidTimer : 0); document.body.classList.remove('vid-on'); $('#videos').classList.add('hidden'); }
   if (o === 'recap') { if (typeof clearRecap === 'function') clearRecap(); S.overlay = null; document.body.classList.remove('recap-on'); $('#recap').classList.add('hidden'); $('#rc-player').innerHTML = ''; }
   updateUI();
 }
-const TOPNAV_ACTIONS = new Set(['lib', 'cloud', 'consoles', 'shop', 'videos', 'recap', 'web', 'search', 'refresh', 'menu']);
+const TOPNAV_ACTIONS = new Set(['lib', 'cloud', 'consoles', 'shop', 'videos', 'apps', 'recap', 'web', 'search', 'refresh', 'menu']);
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-do]');
   if (!b || S.busy) return;
@@ -1071,6 +1074,13 @@ function powerItems() {
   ];
 }
 
+// Réinitialisation de la console : deux confirmations (tous les profils et tous les jeux du PC sont effacés)
+async function resetConsole() {
+  if (!await askConfirm('Réinitialiser la console ?', 'Tous les profils seront supprimés, avec leurs sauvegardes, leurs captures et leurs comptes. Les jeux installés sur le disque de la console seront effacés. Les jeux placés sur un autre disque sont gardés.', 'Continuer')) return;
+  if (!await askConfirm('Tout effacer ?', 'C’est définitif : rien ne pourra être récupéré. La console va redémarrer, puis proposer de créer un profil.', 'Tout effacer')) return;
+  api.consolePower('reset');
+}
+
 // Bouton d'alimentation (mode console) : bandeau « Que voulez-vous faire ? », grandes tuiles et bouton Fermer
 const POWER_TILES = [
   { icon: 'power', label: 'Éteindre la console', act: () => api.consolePower('off') },
@@ -1322,7 +1332,7 @@ function settingsCatItems(cat) {
       !S.consoleMode && !api.isMac && { label: 'Navigateur par défaut', desc: 'Ouvrir les liens web dans Game Launcher (réglage Windows)', act: () => api.browserDefault() },
       { label: 'Couleur de l’interface', desc: 'Automatique : la couleur dominante de votre avatar Xbox', value: accentName(), cycle: true, act: cycleAccent, keep: true },
       { label: 'Réduire le lanceur pendant le jeu', desc: 'Le lanceur se met de côté quand un jeu démarre', toggle: st.minimizeOnLaunch !== false, act: toggleMinimize, keep: true },
-      ...(S.consoleMode && !S.settingsOnly ? [{ section: 'Console' }, ...powerItems()] : [{ section: 'Fermer' }, { icon: 'power', label: S.settingsOnly ? 'Fermer les paramètres' : 'Quitter Game Launcher', act: () => window.close() }]),
+      ...(S.consoleMode && !S.settingsOnly ? [{ section: 'Console' }, ...powerItems(), S.canReset && { icon: 'trash', label: 'Réinitialiser la console', desc: 'Efface tous les profils et tous les jeux, comme après l’installation', danger: true, act: resetConsole }] : [{ section: 'Fermer' }, { icon: 'power', label: S.settingsOnly ? 'Fermer les paramètres' : 'Quitter Game Launcher', act: () => window.close() }]),
     ],
     library: [
       ...libraryItems(),
@@ -2404,6 +2414,7 @@ function actionsFor() {
   if (S.overlay === 'sheet') return sheetActions();
   if (S.topOver != null) return [{ btn: 'A', label: 'Ouvrir', act: topOpen }, { btn: 'B', label: 'Revenir à la page', act: topLeave }];
   if (S.overlay === 'consoles') return consolesActions();
+  if (S.overlay === 'apps') return appsActions();
   if (S.overlay === 'shop') return shopActions();
   if (S.overlay === 'videos') return videosActions();
   if (S.overlay === 'recap') return recapActions();
@@ -2506,7 +2517,7 @@ function renderHints() {
   let html = '';
   if (S.overlay === 'sheet') html += `<div class="hint">${glyph('DPAD')}<span>${S.sheet.view ? 'Image suivante' : 'Choisir'}</span></div>`;
   else if (S.overlay === 'recap') html += S.recap.opening ? '' : `<div class="hint">${glyph('DPAD')}<span>Chapitre</span></div>`;
-  else if (S.overlay === 'consoles' || S.overlay === 'shop' || (S.overlay === 'videos' && !S.vid.player)) html += `<div class="hint">${glyph('DPAD')}<span>Choisir</span></div>`;
+  else if (S.overlay === 'consoles' || S.overlay === 'apps' || S.overlay === 'shop' || (S.overlay === 'videos' && !S.vid.player)) html += `<div class="hint">${glyph('DPAD')}<span>Choisir</span></div>`;
   else if (S.overlay === 'kbd') html += `<div class="hint">${glyph('DPAD')}<span>Lettre</span></div>`;
   else if (S.overlay === 'files') html += `<div class="hint">${glyph('DPAD')}<span>Naviguer</span></div>`;
   else if (S.overlay === 'menu') html += `<div class="hint">${glyph('UPDOWN')}<span>Choisir</span></div>`;
@@ -2523,7 +2534,7 @@ function renderHints() {
 function sendBrowserMenu() {
   const items = [{ id: 'search', icon: 'search', label: 'Rechercher' }, ...[...TABS, ...shownPlats()].map(({ id, icon, label }) => ({ id: 'tab:' + id, icon, label })),
     { id: 'consoles', icon: 'tv', label: 'Mes consoles Xbox', sep: true }, { id: 'shop', icon: 'download', label: 'Boutique' }, { id: 'videos', icon: 'film', label: 'Vidéos' },
-    { id: 'web', icon: 'globe', label: 'Navigateur' }, { id: 'refresh', icon: 'refresh', label: 'Rafraîchir la liste des jeux' }, { id: 'menu', icon: 'gear', label: 'Paramètres' }];
+    { id: 'apps', icon: 'grid', label: 'Applications' }, { id: 'web', icon: 'globe', label: 'Navigateur' }, { id: 'refresh', icon: 'refresh', label: 'Rafraîchir la liste des jeux' }, { id: 'menu', icon: 'gear', label: 'Paramètres' }];
   const menu = { items, accent: [S.settings?.accent, S.settings?.avatarColor].find((x) => /^#[0-9a-f]{6}$/i.test(x || '')) || null };
   const key = JSON.stringify(menu);
   if (key === sendBrowserMenu.last) return;
@@ -2539,8 +2550,8 @@ function renderTabs() {
   const item = (attrs, icon, label) => `<button ${attrs} title="${label}" aria-label="${label}">${ico(icon)}</button>`;
   sendBrowserMenu();
   const html = item('data-do="search"', 'search', 'Rechercher (F)')
-    + [...TABS, ...shownPlats()].map((t) => item(`class="${!S.cons && !searching() && t.id === place() ? 'on' : ''}" data-tab="${t.id}"`, t.icon, t.label)).join('')
-    + '<hr>' + item(S.cons ? 'data-do="consoles" class="on" aria-current="page"' : 'data-do="consoles"', 'tv', 'Mes consoles Xbox') + item('data-do="shop"', 'download', 'Boutique') + item('data-do="videos"', 'film', 'Vidéos') + item('data-do="web"', 'globe', 'Navigateur') + item('data-do="refresh"', 'refresh', api.isMac ? 'Rafraîchir (⌘R)' : 'Rafraîchir (F5)')
+    + [...TABS, ...shownPlats()].map((t) => item(`class="${!S.cons && !S.apps && !searching() && t.id === place() ? 'on' : ''}" data-tab="${t.id}"`, t.icon, t.label)).join('')
+    + '<hr>' + item(S.cons ? 'data-do="consoles" class="on" aria-current="page"' : 'data-do="consoles"', 'tv', 'Mes consoles Xbox') + item('data-do="shop"', 'download', 'Boutique') + item('data-do="videos"', 'film', 'Vidéos') + item(S.apps ? 'data-do="apps" class="on" aria-current="page"' : 'data-do="apps"', 'grid', 'Applications') + item('data-do="web"', 'globe', 'Navigateur') + item('data-do="refresh"', 'refresh', api.isMac ? 'Rafraîchir (⌘R)' : 'Rafraîchir (F5)')
     + item('data-do="menu"', 'gear', 'Paramètres (M)');
   // inchangé : on ne touche à rien (sinon l'animation se rejoue)
   if (html !== renderTabs.last) { $('#tabs').innerHTML = renderTabs.last = html; paintFocus(); }
@@ -2577,6 +2588,7 @@ function updateUI() {
   const n = S.list.length;
   $('#section').innerHTML = searching() ? `Recherche<small>${n} jeu${n > 1 ? 'x' : ''}</small>` : placeLabel();
   if (S.cons) consoleHeading();
+  if (S.apps) appsHeading();
   if (S.mode === 'shelf') updateHero(g);
   renderHints();
 }
@@ -2622,6 +2634,7 @@ function press(btn) {
     if (btn !== 'A' && btn !== 'B') topLeave(); // les autres boutons agissent sur la page
   }
   if (S.overlay === 'consoles' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return navConsoles(btn);
+  if (S.overlay === 'apps' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return navApps(btn);
   if (S.overlay === 'shop' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return navShop(btn);
   if (S.overlay === 'videos' && S.vid.player && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return vidPlayerMove(btn);
   if (S.overlay === 'videos' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return vidMove(btn);
@@ -2891,6 +2904,7 @@ api.onStatus(({ id, running, playtime, error }) => {
   S.store = await api.storeList();
   refreshStore(false); // en arrière-plan, une fois par jour
   S.consoleMode = await api.consoleMode();
+  S.canReset = await api.consoleCanReset();
   S.settingsOnly = await api.settingsOnly();
   if (S.settingsOnly) { document.body.classList.add('settings-only'); openMenu('set:general'); }
   setFullscreenUI(await api.isFullscreen());

@@ -103,7 +103,9 @@ body.nobar #toolbar { border-bottom: 1px solid var(--line); }
 #ntp { position: absolute; inset: 0; overflow-y: auto; background: radial-gradient(ellipse at 50% 0%, #22263a 0%, var(--bg) 65%); }
 .ntp-in { width: min(860px, 92%); margin: 0 auto; padding: 9vh 0 60px; }
 .ntp-logo { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 30px; margin-bottom: 26px; }
-.ntp-logo .logo { width: 52px; height: 52px; border-radius: 16px; background: var(--accent); display: grid; place-items: center; font-size: 28px; box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 35%, transparent); }
+.ntp-logo .logo { font-size: 44px; }
+.lg-svg { display: block; width: 1.56em; height: 1em; overflow: visible; }
+.tab .lg-svg { font-size: 12px; flex: none; }
 #ntp-form { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 20px; border-radius: 26px; background: var(--bg2); border: 1.5px solid var(--line); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); }
 #ntp-form:focus-within { border-color: var(--accent); box-shadow: 0 0 0 5px var(--accent2), 0 14px 40px rgba(0, 0, 0, 0.35); }
 #ntp-form .o-ico.s { font-size: 18px; }

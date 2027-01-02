@@ -2676,12 +2676,13 @@ const settingsOnly = consoleMode && process.argv.includes('--parametres');
 browser.setConsoleMode(consoleMode); // navigateur en plein écran sur la console, en fenêtre sur le bureau
 // étape Wi-Fi de l'installation de la console (setup.ps1) : seulement la page Paramètres › Wi-Fi, devant tout, puis on quitte
 const wifiSetup = process.argv.includes('--wifi-setup');
-const CONSOLE_EXIT = { profiles: 3, reboot: 4, off: 5, desktop: 6, relog: 8 };
+const CONSOLE_EXIT = { profiles: 3, reboot: 4, off: 5, desktop: 6, relog: 8, reset: 9 };
 let consoleExit = 0;
 // console : fenêtre du lanceur fermée seulement quand l'application quitte vraiment (menus, mise à jour, arrêt de Windows)
 let closeAllowed = false;
 app.on('before-quit', () => { closeAllowed = true; });
 ipcMain.handle('console:mode', () => consoleMode);
+ipcMain.handle('console:canReset', () => consoleMode && !settingsOnly && !!consoleCard && !/c-invite\.json$/i.test(consoleCard)); // pas l'invité
 ipcMain.handle('console:settingsOnly', () => settingsOnly);
 ipcMain.handle('console:power', (event, what) => {
   if (!consoleMode || settingsOnly || event.sender !== win?.webContents || !CONSOLE_EXIT[what]) return;
@@ -2719,6 +2720,13 @@ ipcMain.on('browser:menu', (event, m) => {
 browser.setLauncher({
   full: () => !!win && !win.isDestroyed() && win.isFullScreen(),
   go: (id) => { showLauncher(); send('launcher:go', id); },
+});
+// page Applications (Netflix, TF1+…)
+require('./apps').register({
+  from: (e) => fromWin(e),
+  settings: () => library.settings || {},
+  save: (s) => { library.settings = { ...library.settings, ...s }; saveLibrary(library); },
+  open: (url) => browser.openBrowser(url),
 });
 // Batterie présente ? (le niveau vient de navigator.getBattery, qui ne distingue pas un PC fixe d'un portable chargé)
 ipcMain.handle('sys:hasBattery', () => new Promise((res) => {

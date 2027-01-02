@@ -43,7 +43,7 @@ $('#f-next').innerHTML = ico('back');
 $('#f-close').innerHTML = ico('close');
 document.querySelector('.f-ico').innerHTML = ico('search');
 document.querySelector('#ntp-form .o-ico').innerHTML = ico('search');
-document.querySelector('.ntp-logo .logo').innerHTML = ico('gamepad');
+document.querySelector('.ntp-logo .logo').innerHTML = ico('logo');
 
 // ---------- hauteur de l'interface : la page commence dessous ----------
 function syncTop() {
@@ -128,7 +128,7 @@ function renderTabs() {
   const w = box.parentElement.clientWidth - 260;
   const narrow = S.tabs.length * 120 > w;
   box.innerHTML = S.tabs.map((x) => {
-    const fav = x.loading ? '<span class="spin"></span>' : x.url === NEWTAB ? ico('gamepad') : x.favicon ? `<img src="${esc(x.favicon)}" alt="">` : GLOBE;
+    const fav = x.loading ? '<span class="spin"></span>' : x.url === NEWTAB ? ico('logo') : x.favicon ? `<img src="${esc(x.favicon)}" alt="">` : GLOBE;
     const snd = x.audible || x.muted ? `<span class="snd" data-mute="${x.id}" title="${esc(t(x.muted ? 'Réactiver le son' : 'Couper le son'))}">${ico(x.muted ? 'mute' : 'sound')}</span>` : '';
     return `<div class="tab${x.id === S.active ? ' on' : ''}${narrow ? ' narrow' : ''}" role="tab" data-tab="${x.id}" title="${esc(x.title)}" data-nav tabindex="-1">
       <span class="fav">${fav}</span><span class="ttl">${esc(x.url === NEWTAB ? t('Nouvel onglet') : x.title)}</span>${snd}<span class="x" data-close="${x.id}" title="${esc(t('Fermer l’onglet (Ctrl+W)'))}">${ico('close')}</span></div>`;

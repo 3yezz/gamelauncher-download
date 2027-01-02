@@ -273,7 +273,9 @@ body.inspecting #focus { pointer-events: auto; }
 .brand { position: absolute; left: 0; display: flex; align-items: center; gap: calc(var(--u) * 18); }
 .brand b { display: block; font-weight: 500; font-size: max(14px, calc(var(--u) * 24)); line-height: 1.2; }
 .brand small { font-size: max(12px, calc(var(--u) * 18)); color: #dfe2e7; }
-.logo { display: grid; place-items: center; width: max(38px, calc(var(--u) * 58)); height: max(38px, calc(var(--u) * 58)); border-radius: 50%; background: var(--tint); font-size: max(20px, calc(var(--u) * 30)); }
+.logo { display: grid; place-items: center; font-size: max(30px, calc(var(--u) * 46)); }
+/* logo de Game Launcher (ico('logo')) : ses propres couleurs, pas de trait */
+.lg-svg { display: block; width: 1.56em; height: 1em; overflow: visible; }
 .topnav { display: flex; gap: calc(var(--u) * 20); }
 .topnav button, .status button {
   width: max(36px, calc(var(--u) * 56)); height: max(36px, calc(var(--u) * 56)); border-radius: 50%; background: #14161bb8;
@@ -675,6 +677,10 @@ body.consoles-on .hints { z-index: 46; left: calc(50% + var(--cs-left) / 2); gap
 .cs-pic > svg:not(.svg-ico) { width: 100%; height: 100%; }
 .cs-pic .svg-ico { font-size: max(34px, calc(var(--u) * 56)); stroke-width: 1.8; }
 .cs-card.busy .cs-pic { animation: cs-wait 1s ease-in-out infinite alternate; }
+/* Applications : mêmes cartes, en largeur, nom du service à ses couleurs */
+#apps-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(180px, calc(var(--u) * 290)), 1fr)); gap: max(16px, calc(var(--u) * 24)); }
+#apps .cs-pic { aspect-ratio: 16 / 9; container-type: inline-size; overflow: hidden; }
+#apps .cs-pic em { font: 800 min(24cqw, calc(135cqw / var(--n)))/1 'Segoe UI Variable Display', 'Segoe UI', sans-serif; letter-spacing: -.02em; white-space: nowrap; }
 @keyframes cs-wait { to { opacity: .35; } }
 .cs-card b, .cs-card small { display: block; padding: 0 max(11px, calc(var(--u) * 18)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }
 .cs-card b { font-size: max(13px, calc(var(--u) * 18)); font-weight: 600; }

@@ -38,6 +38,7 @@ const ICONS = {
   power: p('M12 3v9', 'M17.7 6.5a8 8 0 1 1-11.4 0'),
   bluetooth: p('M7 7.5l10 9-5 4.5V3l5 4.5-10 9'),
   wifi: p('M2.5 9a14 14 0 0 1 19 0', 'M5.5 12.3a9.5 9.5 0 0 1 13 0', 'M8.6 15.6a5 5 0 0 1 6.8 0', 'M12 19.2h.01'),
+  trash: p('M4 7h16M9 7V4.5h6V7M6 7l1 13h10l1-13', 'M10 11v5.5M14 11v5.5'),
   bug: p('M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0z', 'M9 6 7 3.5M15 6l2-2.5M8 10H4M8 14H4M20 10h-4M20 14h-4M9 18l-3 2.5M15 18l3 2.5M12 9v9'),
   qr: p('M4 4h6v6H4z', 'M14 4h6v6h-6z', 'M4 14h6v6H4z', 'M14 14h2.5v2.5', 'M20 14v2.5', 'M14 20h2.5', 'M20 19.5v.5h-.5'),
   globe: p('M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18', 'M3 12h18', 'M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9', 'M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9'),
@@ -81,7 +82,16 @@ const ICONS = {
   vertical: p('M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4'),
   dpad: p('M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'),
 };
+// Logo de Game Launcher (manette « deux joueurs », original : D:\Boot Selector\brand) : moitié gauche de la couleur de
+// l'app, moitié droite plus sombre. --lg-a, --lg-b et --lg-c changent ses couleurs (sur un fond déjà de cette couleur).
+// ico('logo') : fixe ; ico('logo-anime') : animé (styles dans le SVG, sur 4,5 s en boucle).
+const LG_A = 'var(--lg-a, var(--tint, var(--accent, #d63a55)))', LG_B = `var(--lg-b, color-mix(in srgb, ${LG_A} 58%, #14060a))`, LG_C = 'var(--lg-c, #fff)';
+const LG_ANIM = `<style>@keyframes lg-l{0%,12%{transform:none}24%,34%{transform:translate(-20px,0) rotate(-9deg)}40%,48%{transform:translate(-20px,-10px) rotate(5deg)}58%{transform:translate(4px,0)}65%,100%{transform:none}}
+@keyframes lg-r{0%,12%{transform:none}24%,34%{transform:translate(20px,0) rotate(9deg)}40%,48%{transform:translate(20px,-10px) rotate(-5deg)}58%{transform:translate(-4px,0)}65%,100%{transform:none}}
+@keyframes lg-b{0%,66%{transform:none}69%{transform:scale(.35)}74%,100%{transform:none}}
+.lg-l,.lg-r,.lg-b{animation:lg-l 4.5s cubic-bezier(.6,0,.3,1) infinite;transform-origin:70px 85px}.lg-r{animation-name:lg-r;transform-origin:170px 85px}.lg-b{animation-name:lg-b;transform-box:fill-box;transform-origin:center}</style>`;
+const logoSvg = (anim) => `<svg class="lg-svg" viewBox="${anim ? '-30 -30 300 230' : '6 15 228 146'}" aria-hidden="true">${anim ? LG_ANIM : ''}<g class="${anim ? 'lg-l' : ''}"><path d="M72 18C84 18 88 26 98 26H126L110 118H82C64 118 56 138 42 152C30 164 12 160 10 142C8 122 18 90 26 60C33 34 46 18 72 18Z" style="fill:${LG_A}"/><g style="fill:${LG_C}"><circle cx="72" cy="58" r="19"/><path d="M89 80H99V88H107V98H99V106H89V98H81V88H89Z"/></g></g><g class="${anim ? 'lg-r' : ''}"><path d="M138 26H142C152 26 156 18 168 18C194 18 207 34 214 60C222 90 232 122 230 142C228 160 210 164 198 152C184 138 176 118 158 118H122Z" style="fill:${LG_B}"/><g style="fill:${LG_C}">${[[170, 42.5], [185.5, 58], [170, 73.5], [154.5, 58]].map(([x, y], i) => `<circle class="${anim ? 'lg-b' : ''}" style="animation-delay:${(i * 0.225).toFixed(3)}s" cx="${x}" cy="${y}" r="7.5"/>`).join('')}<circle cx="146" cy="93" r="14"/></g></g></svg>`;
 return (name) =>
-  ICONS[name] ? `<svg class="svg-ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>` : '';
+  name === 'logo' || name === 'logo-anime' ? logoSvg(name !== 'logo') : ICONS[name] ? `<svg class="svg-ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>` : '';
 })();
 for (const el of document.querySelectorAll('[data-ico]')) el.innerHTML = ico(el.dataset.ico);

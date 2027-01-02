@@ -30,12 +30,13 @@
 
   <!-- Accueil : barre du haut -->
   <header class="topbar">
-    <div class="brand"><span class="logo" data-ico="gamepad"></span><div><b>Game Launcher</b><small id="count"></small></div></div>
+    <div class="brand"><span class="logo" data-ico="logo"></span><div><b>Game Launcher</b><small id="count"></small></div></div>
     <nav class="topnav" id="topnav">
       <button data-do="lib" data-ico="books" title="Bibliothèque"></button>
       <button data-do="consoles" data-ico="console" title="Mes consoles Xbox"></button>
       <button data-do="shop" data-ico="download" title="Boutique"></button>
       <button data-do="videos" data-ico="film" title="Vidéos"></button>
+      <button data-do="apps" data-ico="grid" title="Applications"></button>
       <button data-do="web" data-ico="globe" title="Navigateur"></button>
       <button data-do="recap" data-ico="trophy" title="Le récap de votre année"></button>
       <button data-do="search" data-ico="search" title="Rechercher un jeu (F)"></button>
@@ -174,6 +175,9 @@
     <div id="cs-list"></div>
   </div>
 
+  <!-- Applications (apps.js) -->
+  <div class="consoles hidden" id="apps" aria-label="Applications"><div id="apps-list"></div></div>
+
   <!-- Vidéos (videos.js) -->
   <div class="videos hidden" id="videos" aria-label="Vidéos"></div>
 
@@ -194,7 +198,7 @@
   <!-- Écran de lancement d'un jeu (launch.js) -->
   <div class="launch hidden" id="launch" role="status">
     <div id="ln-bg"></div>
-    <span class="ln-logo" data-ico="gamepad"></span>
+    <span class="ln-logo" data-ico="logo"></span>
     <div class="ln-foot">
       <div><h1 id="ln-title"></h1><p id="ln-text"></p></div>
       <div id="ln-time"></div>
@@ -211,6 +215,7 @@
   <script src="library.js"></script>
   <script src="sheet.js"></script>
   <script src="consoles.js"></script>
+  <script src="apps.js"></script>
   <script src="shop.js"></script>
   <script src="hls.min.js"></script>
   <script src="videos.js"></script>
