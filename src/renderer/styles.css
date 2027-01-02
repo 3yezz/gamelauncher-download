@@ -943,7 +943,19 @@ body.qr-on .hints { z-index: 82; }
 #qr p.bad { color: #ff9aa8; }
 
 /* ---------- Étape Wi-Fi de l'installation (Game Launcher --wifi-setup) : seulement la page Wi-Fi ---------- */
-body.wifi-setup #menu.setpage { padding-left: max(28px, calc(var(--u) * 70)); align-items: center; }
+/* même carte que le programme d'installation : dessin à gauche, réseaux à droite, suite toujours visible en bas */
+body.wifi-setup { --cw: min(94vw, max(760px, calc(var(--u) * 1240))); --ch: min(84vh, max(500px, calc(var(--u) * 800))); }
+body.wifi-setup #menu.setpage { --tint: #d63a55; --accent: #d63a55; padding: 0; background: radial-gradient(ellipse 55% 75% at 78% 12%, #d63a5547, transparent) , linear-gradient(125deg, #12352f, #2a1d2f); }
+.ws-ill { position: absolute; left: calc(50% - var(--cw) / 2); top: calc(50% - var(--ch) / 2); width: var(--cw); height: var(--ch); box-sizing: border-box; display: flex; align-items: center; padding-left: calc(var(--cw) * .21);
+  border-radius: max(14px, calc(var(--u) * 24)); background: radial-gradient(circle calc(var(--cw) * .25) at 21% 50%, #d63a5540, transparent) #15181de6; box-shadow: 0 30px 80px #000a, inset 0 0 0 1px #ffffff1a; }
+.ws-ill .illus { width: calc(var(--cw) * .27); height: auto; transform: translateX(-50%); }
+body.wifi-setup .menu.setpage #menu-items { position: absolute; left: calc(50% - var(--cw) * .08); top: calc(50% - var(--ch) / 2 + max(20px, calc(var(--u) * 44))); width: calc(var(--cw) * .54); height: calc(var(--ch) - max(40px, calc(var(--u) * 84))); flex: none; padding-bottom: 6px; scroll-padding-bottom: max(70px, calc(var(--u) * 120)); }
+body.wifi-setup .mi-hero { align-items: flex-start; text-align: left; margin: 0 0 max(10px, calc(var(--u) * 20)); max-width: none; }
+body.wifi-setup .mi-hero-art { display: none; }
+body.wifi-setup .mi-hero h4 { margin-top: 0; font-size: max(20px, calc(var(--u) * 36)); }
+body.wifi-setup .menu.setpage .mi.primary, body.wifi-setup .menu.setpage .mi.primary:is(:hover, .on) { background: #d63a55; }
+body.wifi-setup .menu.setpage #menu-items > .mi:last-child { position: sticky; bottom: 0; z-index: 1; margin-bottom: 0; box-shadow: 0 0 0 6px #15181d; }
+body.wifi-setup .menu.setpage #menu-items > .mi:last-child.on { box-shadow: 0 0 0 2px #050607, 0 0 0 4px #fff, 0 0 0 8px #15181d; }
 body.wifi-setup #menu.setpage #set-nav { display: none; }
 body.wifi-setup #menu.setpage h3 { display: none; }
 /* ----- Boutique (shop.js) ----- */

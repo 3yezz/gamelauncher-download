@@ -2896,6 +2896,7 @@ api.onStatus(({ id, running, playtime, error }) => {
   S.wifiSetup = !api.isMac && await api.wifiSetupMode?.();
   if (S.wifiSetup) {
     document.body.classList.add('wifi-setup');
+    $('#menu').insertAdjacentHTML('afterbegin', `<div class="ws-ill">${illus('wifi')}</div>`);
     requestAnimationFrame(pollPad);
     return openMenu('set:wifi');
   }
