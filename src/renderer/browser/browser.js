@@ -49,7 +49,7 @@ document.querySelector('.ntp-logo .logo').innerHTML = ico('gamepad');
 function syncTop() {
   const h = Math.round($('#chrome').getBoundingClientRect().height);
   document.documentElement.style.setProperty('--top', h + 'px');
-  bapi.layout(h);
+  bapi.layout(h, $('#side').getBoundingClientRect().width);
   const o = $('#omni').getBoundingClientRect();
   document.documentElement.style.setProperty('--omni-left', o.left + 'px');
   document.documentElement.style.setProperty('--omni-width', o.width + 'px');
@@ -57,10 +57,45 @@ function syncTop() {
 new ResizeObserver(syncTop).observe($('#chrome'));
 addEventListener('resize', syncTop);
 
+// ---------- menu de gauche de Game Launcher (absent si le navigateur est ouvert seul) ----------
+function renderSide() {
+  const el = $('#side'), list = S.menu?.items || [];
+  if (S.menu?.accent) document.documentElement.style.setProperty('--accent', S.menu.accent); else document.documentElement.style.removeProperty('--accent');
+  const html = list.map((m) => `${m.sep ? '<hr>' : ''}<button data-go="${esc(m.id)}" class="${m.id === 'web' ? 'on' : ''}" data-nav title="${esc(t(m.label))}" aria-label="${esc(t(m.label))}">${ico(m.icon)}</button>`).join('');
+  if (html === el.last) return;
+  const at = document.activeElement?.dataset?.go; // le bouton visé le reste
+  el.innerHTML = el.last = html;
+  if (at) el.querySelector(`[data-go="${CSS.escape(at)}"]`)?.focus();
+  el.classList.toggle('hidden', !list.length);
+  document.documentElement.style.setProperty('--side', list.length ? '68px' : '0px');
+  syncTop();
+}
+function focusSide() {
+  if (!S.menu) return;
+  if (ov) closeOverlay(false);
+  if (OSK.open) oskClose(false);
+  $('#side .on')?.focus();
+  renderHints();
+}
+function leaveSide() {
+  document.activeElement?.blur();
+  if (cur()?.url === NEWTAB) $('#ntp-input').focus(); else bapi.tab('focusPage');
+}
+$('#side').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    const all = [...document.querySelectorAll('#side button')];
+    all[all.indexOf(document.activeElement) + (e.key === 'ArrowUp' ? -1 : 1)]?.focus();
+  } else if (e.key === 'ArrowRight' || e.key === 'Escape') { e.preventDefault(); leaveSide(); }
+});
+
 // ---------- rendu ----------
 function render() {
   document.body.classList.toggle('console', !!S.consoleMode);
+  document.body.classList.toggle('full', !!(S.consoleMode || S.fullscreen));
   document.body.classList.toggle('nobar', !S.settings.bar);
+  renderSide();
+  renderWin();
   renderTabs();
   const tb = cur();
   const nt = !tb || tb.url === NEWTAB;
@@ -318,6 +353,7 @@ document.addEventListener('click', (e) => {
   const el = e.target;
   const q = (sel) => el.closest(sel);
   let x;
+  if ((x = q('[data-go]'))) { if (ov) closeOverlay(false); return x.dataset.go === 'web' ? leaveSide() : bapi.go(x.dataset.go); }
   if ((x = q('[data-close]'))) { e.stopPropagation(); return bapi.tab('close', +x.dataset.close); }
   if ((x = q('[data-mute]'))) { e.stopPropagation(); return bapi.tab('mute', +x.dataset.mute); }
   if ((x = q('[data-tab]'))) { if (ov) closeOverlay(); return bapi.tab('activate', +x.dataset.tab); }
@@ -351,7 +387,7 @@ document.addEventListener('click', (e) => {
   if (el.closest('#f-prev')) return bapi.tab('find', { text: $('#f-input').value, forward: false, next: true });
   if (el.closest('#f-next')) return bapi.tab('find', { text: $('#f-input').value, next: true });
   if (el.closest('#f-close')) return closeFind();
-  if (el.closest('[data-win="close"]')) return bapi.win('close');
+  if ((x = q('[data-win]'))) return bapi.win(x.dataset.win);
   if (ov && (el === $('#shot') || el === $('#content'))) closeOverlay();
 });
 $('#shot').addEventListener('mousedown', () => closeOverlay());
@@ -391,24 +427,32 @@ bapi.onCmd((c) => {
   else if (c === 'history' || c === 'downloads') openPanel(c);
   else if (c === 'menu') toggleMenu();
   else if (c === 'newtab') bapi.tab('new');
+  else if (c === 'side') focusSide();
 });
 bapi.onFocus((w) => { if (w === 'omnibox') setTimeout(() => $('#ntp-input')?.focus(), 30); });
 bapi.onDownload((name) => { toast(t(`Téléchargement : ${name}`)); $('#b-dl').classList.remove('flash'); void $('#b-dl').offsetWidth; $('#b-dl').classList.add('flash'); });
 bapi.onHtmlFull((on) => document.body.classList.toggle('htmlfull', on));
-bapi.onState((s) => { S = s; render(); if (OSK.open && OSK.target === 'page' && S.active !== OSK.tab) oskClose(false); });
+bapi.onState((s) => { S = s; render(); if (typeof OSK !== 'undefined' && OSK.open && OSK.target === 'page' && S.active !== OSK.tab) oskClose(false); });
 
-// ---------- boutons de la fenêtre : Windows (mode bureau) ou heure + fermer (mode console) ----------
+// ---------- en haut à droite : boutons de la fenêtre, ou heure (plein écran, sans bouton de fermeture) ----------
 function renderWin() {
   const box = $('#winbtns');
-  if (!S.consoleMode) { box.innerHTML = ''; return; }
+  if (!S.consoleMode && !S.fullscreen) {
+    if (/Mac/.test(navigator.platform)) return; // boutons du système, à gauche
+    const html = [['min', 'Réduire', 'M5 12h14'], ['max', S.maximized ? 'Restaurer' : 'Agrandir', S.maximized ? 'M8 8V5h11v11h-3M5 8h11v11H5z' : 'M5 5h14v14H5z'], ['close', 'Fermer', 'M6 6l12 12M18 6L6 18']]
+      .map(([k, label, d]) => `<button class="wb ${k}" data-win="${k}" title="${esc(t(label))}" aria-label="${esc(t(label))}"><svg viewBox="0 0 24 24"><path d="${d}"/></svg></button>`).join('');
+    if (html !== box.last) box.innerHTML = box.last = html;
+    return;
+  }
+  box.last = null;
   const now = new Date();
-  box.innerHTML = `<span class="clock">${now.toLocaleTimeString(I18N.locale(), { hour: '2-digit', minute: '2-digit' })}</span><button class="ib close" data-win="close" data-nav title="${esc(t('Fermer le navigateur'))}">${ico('close')}</button>`;
+  box.innerHTML = `<span class="clock">${now.toLocaleTimeString(I18N.locale(), { hour: '2-digit', minute: '2-digit' })}</span>`;
 }
 setInterval(renderWin, 15000);
 
 // ---------- manette (quand l'interface a le focus : nouvel onglet, menus, panneaux) ----------
 const KEYCAP = { A: 'Entrée', B: 'Échap', Y: 'Ctrl+L', X: 'Ctrl+T', LB: 'Ctrl+Maj+Tab', RB: 'Ctrl+Tab', MENU: '⋮' };
-const PADCAP = { A: 'A', B: 'B', Y: 'Y', X: 'X', LB: 'LB', RB: 'RB', MENU: '☰' };
+const PADCAP = { A: 'A', B: 'B', Y: 'Y', X: 'X', LB: 'LB', RB: 'RB', MENU: '☰', VIEW: '⧉' };
 const glyph = (b) => `<span class="glyph g-${b}">${esc((input === 'key' ? KEYCAP : PADCAP)[b] || b)}</span>`;
 function renderHints() {
   const h = $('#hints');
@@ -417,6 +461,7 @@ function renderHints() {
   h.innerHTML = page
     ? `<span>${glyph('A')} ${esc(t('Clic'))}</span><span>${glyph('B')} ${esc(t('Précédent'))}</span><span>${glyph('LB')}${glyph('RB')} ${esc(t('Onglets'))}</span><span>${glyph('Y')} ${esc(t('Adresse'))}</span><span>${glyph('MENU')} ${esc(t('Menu'))}</span>`
     : `<span>${glyph('A')} ${esc(t('Valider'))}</span><span>${glyph('B')} ${esc(ov ? t('Fermer') : t('Précédent'))}</span><span>${glyph('LB')}${glyph('RB')} ${esc(t('Onglets'))}</span><span>${glyph('X')} ${esc(t('Nouvel onglet'))}</span><span>${glyph('MENU')} ${esc(t('Menu'))}</span>`;
+  if (S.menu && !ov) h.insertAdjacentHTML('beforeend', `<span>${glyph('VIEW')} Game Launcher</span>`);
   h.classList.remove('hidden');
 }
 const navEls = () => [...document.querySelectorAll('[data-nav]')].filter((el) => {
@@ -447,7 +492,7 @@ function moveFocus(dx, dy) {
   }
   if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
 }
-let prev = [], repeat = 0;
+let prev = [], repeat = 0, combo = false; // combo : Affichage + Menu en cours
 function pollPad(now) {
   requestAnimationFrame(pollPad);
   if (!document.hasFocus()) { prev = []; return; }
@@ -455,6 +500,7 @@ function pollPad(now) {
   if (!pad) return;
   const b = pad.buttons.map((x) => x.pressed);
   const down = (i) => b[i] && !prev[i];
+  combo = b[8] && (combo || b[9]) || (prev[8] && combo);
   if (b.some(Boolean) && input !== 'pad') { input = 'pad'; document.body.classList.add('pad'); renderHints(); }
   const ax = pad.axes || [];
   const dir = [b[14] || ax[0] < -0.6 ? -1 : b[15] || ax[0] > 0.6 ? 1 : 0, b[12] || ax[1] < -0.6 ? -1 : b[13] || ax[1] > 0.6 ? 1 : 0];
@@ -464,11 +510,12 @@ function pollPad(now) {
   if (b[8] && b[9] && (down(8) || down(9))) bapi.win('close');
   else if (OSK.open) oskPad(down, null, b); // déplacement dans le clavier : plus haut, avec la répétition
   else if (down(0)) { const a = document.activeElement; if (a && a !== document.body) { if (a.tagName === 'INPUT' && a.type !== 'checkbox') oskOpen(a, a === omni || a.id === 'ntp-input' ? 'url' : 'text'); else a.click(); } }
-  else if (down(1)) { if (ov) closeOverlay(); else if (document.activeElement === omni) { omni.blur(); bapi.tab('focusPage'); } else bapi.tab('back'); }
+  else if (down(1)) { if (ov) closeOverlay(); else if (document.activeElement?.closest('#side')) leaveSide(); else if (document.activeElement === omni) { omni.blur(); bapi.tab('focusPage'); } else bapi.tab('back'); }
   else if (down(4)) bapi.tab('prev');
   else if (down(5)) bapi.tab('next');
   else if (down(2)) bapi.tab('new');
   else if (down(3)) focusAddress();
+  else if (prev[8] && !b[8] && !combo) { if (document.activeElement?.closest('#side')) leaveSide(); else focusSide(); }
   else if (down(9) && !b[8]) toggleMenu();
   prev = b;
 }

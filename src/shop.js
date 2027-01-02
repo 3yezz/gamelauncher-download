@@ -299,10 +299,26 @@ module.exports = Object.assign(function shop({ app, ipcMain, send, fromWin, getL
     let j = null;
     try { j = await res.json(); } catch { throw new Error(`le serveur de la boutique a répondu ${res.status}`); }
     if (j?.status && j.status !== 'autorise') throw new AccessError(j.status, j.error || 'accès refusé');
-    if (!res.ok) throw new Error(j?.error || `le serveur de la boutique a répondu ${res.status}`);
+    if (!res.ok) throw Object.assign(new Error(j?.error || `le serveur de la boutique a répondu ${res.status}`), { http: res.status });
     return j;
   }
   const access = { status: null };
+  // inscription dans la liste des appareils du serveur, sans attendre l'ouverture de la boutique. Console installée hors
+  // ligne ou serveur injoignable : nouvel essai (30 s, puis de plus en plus espacé, 5 min au plus) jusqu'à ce qu'il réponde
+  async function register(online = () => true) {
+    for (let wait = 15000; ; ) {
+      if (serverUrl() && online()) {
+        try { await serverCall('catalogue'); access.status = 'autorise'; return; }
+        catch (e) {
+          if (e instanceof AccessError) { access.status = e.status; return; } // inscrite, en attente ou bloquée
+          // demande refusée (clé non reconnue…) : insister ferait bloquer l'adresse ; 429 = trop d'essais, à refaire plus tard
+          if (e.http >= 400 && e.http < 500 && e.http !== 408 && e.http !== 429) { console.error('inscription au serveur :', e.message); return; }
+        }
+        wait = Math.min(wait * 2, 300000);
+      } else wait = 15000; // pas de réseau : rien n'est envoyé, on regarde souvent s'il revient
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
 
   async function loadCatalog(force) {
     const server = serverUrl();
@@ -626,5 +642,5 @@ module.exports = Object.assign(function shop({ app, ipcMain, send, fromWin, getL
   });
   // fermer Game Launcher pendant un téléchargement : on arrête proprement (le .part reste pour la reprise)
   app.on('before-quit', () => { for (const j of jobs.values()) j.abort(); });
-  return { driveId, fileUrl, imageUrl, normalize, catalogFromFolder, serverCall };
+  return { driveId, fileUrl, imageUrl, normalize, catalogFromFolder, serverCall, register };
 }, module.exports);

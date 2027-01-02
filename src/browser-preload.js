@@ -1,11 +1,11 @@
 // Pages du navigateur : commandes à la manette (les pages web n'en ont pas)
 // Stick gauche : curseur (A = clic) · stick droit / croix : défiler · B : page précédente (ferme l'onglet s'il n'y en a
 // plus) · LB / RB : onglet précédent / suivant · Y : barre d'adresse · X : nouvel onglet · Menu : menu du navigateur ·
-// Affichage + Menu : fermer le navigateur. Un clic de la manette dans un champ de texte ouvre le clavier à l'écran
+// Affichage : menu de gauche (Game Launcher) · Affichage + Menu : fermer le navigateur. Un clic de la manette dans un champ de texte ouvre le clavier à l'écran
 // (interface du navigateur) ; le texte tapé arrive ici (browser:type) et s'insère dans ce champ.
 const { ipcRenderer } = require('electron');
 
-let prev = [];
+let prev = [], combo = false;
 let cur = null, cx = 0, cy = 0, shown = 0;
 function cursor() {
   if (cur) return cur;
@@ -68,6 +68,7 @@ function poll(now) {
   if (!pad) return;
   const b = pad.buttons.map((x) => x.pressed);
   const down = (i) => b[i] && !prev[i];
+  combo = b[8] && (combo || b[9]) || (prev[8] && combo);
   const dead = (v) => (Math.abs(v || 0) < 0.18 ? 0 : v);
   if (b[8] && b[9] && (down(8) || down(9))) ipcRenderer.send('browser:close');
   else if (down(1)) ipcRenderer.send('browser:back');
@@ -75,6 +76,7 @@ function poll(now) {
   else if (down(5)) ipcRenderer.send('browser:pad', 'next');
   else if (down(3)) ipcRenderer.send('browser:pad', 'omnibox');
   else if (down(2)) ipcRenderer.send('browser:pad', 'newtab');
+  else if (prev[8] && !b[8] && !combo) ipcRenderer.send('browser:pad', 'side'); // au relâchement : pas pendant Affichage + Menu
   else if (down(9) && !b[8]) ipcRenderer.send('browser:pad', 'menu');
   // curseur
   const lx = dead(pad.axes[0]), ly = dead(pad.axes[1]);

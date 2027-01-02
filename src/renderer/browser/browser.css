@@ -1,6 +1,6 @@
 /* Navigateur de Game Launcher : mêmes couleurs, polices et sélection (rouge) que le lanceur */
 :root { --bg: #12141b; --bg2: #1b1e27; --bg3: #252935; --line: rgba(255, 255, 255, 0.08); --text: #fff; --dim: rgba(255, 255, 255, 0.6);
-  --accent: #d63a55; --accent2: rgba(214, 58, 85, 0.16); --winbtns: 138px; }
+  --accent: #d63a55; --accent2: color-mix(in srgb, var(--accent) 16%, transparent); --side: 0px; --winbtns: 138px; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
   font: 13.5px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; user-select: none; }
@@ -16,11 +16,21 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2
 .flip-v svg { transform: rotate(90deg); }
 #f-next svg { transform: rotate(-90deg); }
 :focus { outline: none; }
-.pad :focus-visible, .pad .navfoc { outline: 2px solid var(--accent) !important; outline-offset: 1px; box-shadow: 0 0 0 5px rgba(214, 58, 85, 0.22); }
+.pad :focus-visible, .pad .navfoc { outline: 2px solid var(--accent) !important; outline-offset: 1px; box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+/* ---- menu de gauche de Game Launcher (.side dans styles.css) ---- */
+#side { position: fixed; z-index: 4; left: 0; top: 0; bottom: 0; width: var(--side); padding: 16px 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; background: #1b262a; box-shadow: 4px 0 18px #0004; }
+#side button { position: relative; flex: 0 1 44px; min-height: 18px; width: 48px; display: grid; place-items: center; border-radius: 10px; font-size: 19px; color: #b9c2c8; }
+#side svg { stroke-width: 1.7; }
+#side button:hover { background: #ffffff14; color: #fff; }
+#side .on { color: #fff; }
+#side .on::before { content: ''; position: absolute; left: -8px; top: 12%; bottom: 12%; width: 3px; border-radius: 2px; background: var(--accent); }
+#side hr { flex: none; width: 56%; border: 0; border-top: 1px solid #ffffff59; margin: 6px 0; }
+
 /* ---- onglets ---- */
-#chrome { position: relative; z-index: 3; background: var(--bg); }
+#chrome { margin-left: var(--side); position: relative; z-index: 3; background: var(--bg); }
 #tabstrip { display: flex; align-items: flex-end; height: 40px; padding: 0 0 0 8px; -webkit-app-region: drag; }
 #tabs { display: flex; align-items: flex-end; min-width: 0; flex: 0 1 auto; gap: 2px; height: 100%; padding-top: 6px; }
 .tab { -webkit-app-region: no-drag; position: relative; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 12px;
@@ -44,10 +54,13 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2
 #newtab { -webkit-app-region: no-drag; margin: 0 0 3px 4px; width: 30px; height: 30px; font-size: 16px; }
 .drag { flex: 1; height: 100%; }
 #winbtns { flex: none; width: var(--winbtns); height: 100%; display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding-right: 10px; -webkit-app-region: no-drag; }
-body.console #winbtns { width: auto; padding-left: 10px; }
+body.full #winbtns { width: auto; padding-left: 10px; }
+.wb { width: 46px; height: 40px; display: grid; place-items: center; font-size: 15px; }
+.wb svg { stroke-width: 1.4; }
+.wb:hover { background: #ffffff14; }
+.wb.close:hover { background: #c42b1c; }
+body:not(.full) #winbtns { gap: 0; padding: 0; }
 #winbtns .clock { font-size: 14px; font-weight: 600; margin-right: 6px; color: rgba(255, 255, 255, 0.9); }
-#winbtns .close { width: 34px; height: 30px; font-size: 15px; }
-#winbtns .close:hover { background: #c42b1c; }
 
 /* ---- barre d'outils ---- */
 #toolbar { display: flex; align-items: center; gap: 4px; height: 46px; padding: 0 8px; background: var(--bg2); }
@@ -85,12 +98,12 @@ body.nobar #toolbar { border-bottom: 1px solid var(--line); }
 .f-ico { font-size: 15px; color: var(--dim); }
 
 /* ---- contenu ---- */
-#content { position: absolute; left: 0; right: 0; bottom: 0; top: var(--top, 118px); }
+#content { position: absolute; left: var(--side); right: 0; bottom: 0; top: var(--top, 118px); }
 #shot { position: absolute; inset: 0; background-size: 100% 100%; filter: brightness(0.55) blur(1.5px); }
 #ntp { position: absolute; inset: 0; overflow-y: auto; background: radial-gradient(ellipse at 50% 0%, #22263a 0%, var(--bg) 65%); }
 .ntp-in { width: min(860px, 92%); margin: 0 auto; padding: 9vh 0 60px; }
 .ntp-logo { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 30px; margin-bottom: 26px; }
-.ntp-logo .logo { width: 52px; height: 52px; border-radius: 16px; background: var(--accent); display: grid; place-items: center; font-size: 28px; box-shadow: 0 10px 30px rgba(214, 58, 85, 0.35); }
+.ntp-logo .logo { width: 52px; height: 52px; border-radius: 16px; background: var(--accent); display: grid; place-items: center; font-size: 28px; box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 35%, transparent); }
 #ntp-form { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 20px; border-radius: 26px; background: var(--bg2); border: 1.5px solid var(--line); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); }
 #ntp-form:focus-within { border-color: var(--accent); box-shadow: 0 0 0 5px var(--accent2), 0 14px 40px rgba(0, 0, 0, 0.35); }
 #ntp-form .o-ico.s { font-size: 18px; }
@@ -176,13 +189,13 @@ body.nobar #toolbar { border-bottom: 1px solid var(--line); }
 .glyph { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; font-size: 11px; font-weight: 700; background: #3a3f4b; }
 .g-A { background: #2fbf63; } .g-B { background: #d63a55; } .g-X { background: #2b7bd8; } .g-Y { background: #e0a50f; color: #1a1300; }
 
-body.htmlfull #chrome, body.htmlfull #hints { display: none; }
+body.htmlfull :is(#chrome, #hints, #side) { display: none; }
 body.console { font-size: 14.5px; }
 body.console .tab { height: 36px; }
 
 /* ---------- clavier à l'écran (osk.js) ---------- */
 #content { bottom: var(--kbh, 0px); }
-#osk { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; padding: 16px 16px 12px; background: var(--bg2); border-top: 1px solid var(--line);
+#osk { position: fixed; left: var(--side); right: 0; bottom: 0; z-index: 9; padding: 16px 16px 12px; background: var(--bg2); border-top: 1px solid var(--line);
   box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.45); animation: osk-in .16s ease-out; }
 #osk.hidden { display: none; }
 @keyframes osk-in { from { transform: translateY(24px); opacity: 0; } }

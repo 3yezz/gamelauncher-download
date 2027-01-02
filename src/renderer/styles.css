@@ -48,10 +48,10 @@ body.home .shade { opacity: 1; }
 /* ---------- Tuiles ---------- */
 #stage { position: fixed; inset: 0; z-index: 2; overflow: hidden; }
 body:not(.home) #stage {
-  --from: max(146px, calc(var(--u) * 228));
+  --from: max(132px, calc(var(--u) * 190));
   -webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--from) - 8px), #000 calc(var(--from) + 4px), #000 calc(100% - 100px), transparent calc(100% - 44px));
 }
-body.lib-search:not(.home) #stage { --from: max(96px, calc(var(--u) * 140)); }
+body.lib-search:not(.home) #stage { --from: max(82px, calc(var(--u) * 102)); }
 .tile {
   position: absolute; left: 0; top: 0; display: flex; cursor: pointer; border-radius: calc(var(--u) * 10); background: #1b1f27;
   box-shadow: 0 4px 14px #0007; animation: tile-in .22s ease;
@@ -281,6 +281,8 @@ body.inspecting #focus { pointer-events: auto; }
 }
 .topnav button:hover, .status button:hover { background: #3a3e47e0; }
 .topnav .foc, .status .foc { box-shadow: var(--ring); background: #2a2d35; }
+/* barre du haut visée depuis une page : un seul élément entouré à l’écran */
+body.in-topnav #shop .foc { box-shadow: none; transform: none; }
 .status { position: absolute; right: 0; display: flex; align-items: center; gap: calc(var(--u) * 22); font-weight: 600; font-size: max(15px, calc(var(--u) * 25)); }
 #batt { display: flex; align-items: center; gap: calc(var(--u) * 8); }
 #batt[hidden] { display: none; }
@@ -314,6 +316,8 @@ body:is(.consoles-on, .shop-on, .vid-on, .recap-on, .sheet-on) .topbar { top: ma
 body:is(.consoles-on, .shop-on, .vid-on, .recap-on, .sheet-on) .topbar .brand,
 body:is(.consoles-on, .shop-on, .vid-on, .recap-on, .sheet-on) .topbar .status { display: none; }
 body.launch-on .topbar { display: none; }
+/* bibliothèque et consoles : la barre latérale a déjà ces boutons (.topbar reste, pour déplacer la fenêtre) */
+body:is(.consoles-on, :not(.home, .shop-on, .vid-on, .recap-on, .sheet-on)) .topnav { display: none; }
 .refreshing [data-do="refresh"] .svg-ico { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -332,10 +336,10 @@ body.launch-on .topbar { display: none; }
 .side .on::before { content: ''; position: absolute; left: calc(var(--u) * -14); top: 12%; bottom: 12%; width: 3px; border-radius: 2px; background: var(--tint); }
 .side .foc { color: #fff; background: #2e3a3f; box-shadow: var(--ring); }
 .side hr { flex: none; width: 56%; border: 0; border-top: 1px solid #ffffff59; margin: calc(var(--u) * 10) 0; }
-.section { position: fixed; z-index: 3; left: calc(var(--side) + var(--u) * 40); top: max(52px, calc(var(--u) * 92)); font: 400 max(22px, calc(var(--u) * 42)) var(--title); }
+.section { position: fixed; z-index: 3; left: calc(var(--side) + var(--u) * 40); top: max(38px, calc(var(--u) * 54)); font: 400 max(22px, calc(var(--u) * 42)) var(--title); }
 .section small { font-size: max(12px, calc(var(--u) * 18)); opacity: .65; margin-left: 14px; }
 /* tri, filtre */
-.lib-tools { position: fixed; z-index: 4; left: calc(var(--side) + var(--u) * 40); right: calc(var(--u) * 50); top: max(98px, calc(var(--u) * 162)); display: flex; align-items: center; gap: calc(var(--u) * 20); }
+.lib-tools { position: fixed; z-index: 4; left: calc(var(--side) + var(--u) * 40); right: calc(var(--u) * 50); top: max(84px, calc(var(--u) * 124)); display: flex; align-items: center; gap: calc(var(--u) * 20); }
 .lib-tools:empty, body:is(.home, .consoles-on) .lib-tools { display: none; }
 .lib-disk { opacity: .7; }
 .lib-count, .lib-disk { font-size: max(13px, calc(var(--u) * 22)); color: #dfe2e7; }
@@ -356,7 +360,7 @@ body.launch-on .topbar { display: none; }
 
 /* ---------- Légende : en haut à droite de la grille, ou sous le boîtier 3D ---------- */
 .caption { position: fixed; z-index: 10; pointer-events: none; }
-body:not(.inspecting) .caption { z-index: 3; right: calc(var(--u) * 50); top: max(52px, calc(var(--u) * 92)); max-width: 34%; text-align: right; }
+body:not(.inspecting) .caption { z-index: 3; right: calc(var(--u) * 50); top: max(38px, calc(var(--u) * 54)); max-width: 34%; text-align: right; }
 body:not(.inspecting) .caption .state, body.home:not(.inspecting) .caption { display: none; }
 .caption .state { font-size: 10px; font-weight: 800; letter-spacing: .25em; opacity: .75; min-height: 14px; margin-bottom: 4px; }
 .caption h1 { font: 500 30px var(--title); text-shadow: 0 4px 24px #0009; }

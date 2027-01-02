@@ -287,7 +287,7 @@ function metrics() {
     };
   }
   // mêmes mesures que --side et --from dans le CSS
-  const x0 = Math.max(68, 150 * u) + 40 * u, y0 = searching() ? Math.max(112, 160 * u) : Math.max(160, 246 * u), gap = 24 * u;
+  const x0 = Math.max(68, 150 * u) + 40 * u, y0 = searching() ? Math.max(98, 122 * u) : Math.max(146, 208 * u), gap = 24 * u;
   const room = W - x0 - 50 * u;
   const cols = Math.max(2, Math.floor((room + gap) / (Math.max(116, 190 * u) + gap)));
   const w = (room - gap * (cols - 1)) / cols, h = w * 1.5;
@@ -355,6 +355,39 @@ function paintFocus() {
   if (S.cons) paintConsoleFocus();
   else zoneItems()[S.zi]?.classList.add('foc');
   document.body.classList.toggle('in-games', S.zone === 'games');
+}
+// Barre du haut depuis une page (boutique, récap ; pas les pages qui ont la barre latérale, où elle est masquée) : Haut au bord de la page y monte, Bas ou B en redescend.
+// S.topOver : bouton visé dans la barre, null quand la page a la main.
+const topButtons = () => zoneItems('top').filter((b) => b.closest('#topnav'));
+function paintTop() {
+  const on = S.topOver != null;
+  document.body.classList.toggle('in-topnav', on);
+  if (S.overlay) document.querySelectorAll('#topnav button').forEach((b) => b.classList.remove('foc'));
+  if (on) topButtons()[S.topOver]?.classList.add('foc');
+}
+function topEnter() {
+  S.topOver = Math.max(0, topButtons().findIndex((b) => b.dataset.do === S.overlay));
+  sfx.move();
+  renderHints();
+}
+function topLeave() {
+  if (S.topOver == null) return;
+  S.topOver = null;
+  sfx.move();
+  renderHints();
+}
+function navTop(btn) {
+  if (btn === 'DOWN') return topLeave();
+  const i = clamp(S.topOver + (btn === 'LEFT' ? -1 : btn === 'RIGHT' ? 1 : 0), 0, topButtons().length - 1);
+  if (i === S.topOver) return;
+  S.topOver = i;
+  sfx.move();
+  paintTop();
+}
+function topOpen() {
+  const b = topButtons()[S.topOver];
+  if (!b || b.dataset.do === S.overlay) return topLeave(); // page déjà ouverte : on y redescend
+  b.click();
 }
 function setZone(z, i = 0) {
   S.zone = z;
@@ -426,6 +459,7 @@ const DO = {
 };
 function forceCloseOverlay() {
   if (!S.overlay) return;
+  S.topOver = null;
   const o = S.overlay;
   if (o === 'search') { closeSearch(false); return; }
   if (o === 'consoles') { S.cons = null; S.overlay = null; document.body.classList.remove('consoles-on'); $('#consoles').classList.add('hidden'); renderTabs(); }
@@ -439,6 +473,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-do]');
   if (!b || S.busy) return;
   const act = b.dataset.do;
+  b.blur(); // sinon Chromium l'entoure encore, en plus de l'élément visé
   if (S.overlay && S.overlay !== 'search' && TOPNAV_ACTIONS.has(act)) {
     const was = S.overlay;
     forceCloseOverlay();
@@ -2367,6 +2402,7 @@ function actionsFor() {
   if (S.overlay === 'menu' && S.wifiSetup) return [{ btn: 'A', label: 'Valider', act: () => runMenu(S.menuIdx) }];
   if (S.overlay === 'menu') return [{ btn: 'A', label: 'Valider', act: () => runMenu(S.menuIdx) }, { btn: 'B', label: 'Retour', act: menuBack }];
   if (S.overlay === 'sheet') return sheetActions();
+  if (S.topOver != null) return [{ btn: 'A', label: 'Ouvrir', act: topOpen }, { btn: 'B', label: 'Revenir à la page', act: topLeave }];
   if (S.overlay === 'consoles') return consolesActions();
   if (S.overlay === 'shop') return shopActions();
   if (S.overlay === 'videos') return videosActions();
@@ -2466,6 +2502,7 @@ function actionsFor() {
 }
 
 function renderHints() {
+  paintTop();
   let html = '';
   if (S.overlay === 'sheet') html += `<div class="hint">${glyph('DPAD')}<span>${S.sheet.view ? 'Image suivante' : 'Choisir'}</span></div>`;
   else if (S.overlay === 'recap') html += S.recap.opening ? '' : `<div class="hint">${glyph('DPAD')}<span>Chapitre</span></div>`;
@@ -2482,8 +2519,25 @@ function renderHints() {
   $('#hints').innerHTML = html;
 }
 
+// même menu dans le navigateur (fenêtre à part) : envoyé quand il change, le choix revient par api.onGo
+function sendBrowserMenu() {
+  const items = [{ id: 'search', icon: 'search', label: 'Rechercher' }, ...[...TABS, ...shownPlats()].map(({ id, icon, label }) => ({ id: 'tab:' + id, icon, label })),
+    { id: 'consoles', icon: 'tv', label: 'Mes consoles Xbox', sep: true }, { id: 'shop', icon: 'download', label: 'Boutique' }, { id: 'videos', icon: 'film', label: 'Vidéos' },
+    { id: 'web', icon: 'globe', label: 'Navigateur' }, { id: 'refresh', icon: 'refresh', label: 'Rafraîchir la liste des jeux' }, { id: 'menu', icon: 'gear', label: 'Paramètres' }];
+  const menu = { items, accent: [S.settings?.accent, S.settings?.avatarColor].find((x) => /^#[0-9a-f]{6}$/i.test(x || '')) || null };
+  const key = JSON.stringify(menu);
+  if (key === sendBrowserMenu.last) return;
+  sendBrowserMenu.last = key;
+  api.browserMenu(menu);
+}
+api.onGo((id) => {
+  if (S.overlay === id || S.busy) return; // page déjà ouverte
+  if (S.overlay === 'menu') closeMenu();
+  document.querySelector(id.startsWith('tab:') ? `#tabs [data-tab="${id.slice(4)}"]` : `#tabs [data-do="${id}"]`)?.click();
+});
 function renderTabs() {
   const item = (attrs, icon, label) => `<button ${attrs} title="${label}" aria-label="${label}">${ico(icon)}</button>`;
+  sendBrowserMenu();
   const html = item('data-do="search"', 'search', 'Rechercher (F)')
     + [...TABS, ...shownPlats()].map((t) => item(`class="${!S.cons && !searching() && t.id === place() ? 'on' : ''}" data-tab="${t.id}"`, t.icon, t.label)).join('')
     + '<hr>' + item(S.cons ? 'data-do="consoles" class="on" aria-current="page"' : 'data-do="consoles"', 'tv', 'Mes consoles Xbox') + item('data-do="shop"', 'download', 'Boutique') + item('data-do="videos"', 'film', 'Vidéos') + item('data-do="web"', 'globe', 'Navigateur') + item('data-do="refresh"', 'refresh', api.isMac ? 'Rafraîchir (⌘R)' : 'Rafraîchir (F5)')
@@ -2563,10 +2617,15 @@ function press(btn) {
     return;
   }
   if (S.overlay === 'sheet' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return navSheet(btn);
+  if (S.topOver != null) {
+    if (['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return navTop(btn);
+    if (btn !== 'A' && btn !== 'B') topLeave(); // les autres boutons agissent sur la page
+  }
   if (S.overlay === 'consoles' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return navConsoles(btn);
   if (S.overlay === 'shop' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return navShop(btn);
   if (S.overlay === 'videos' && S.vid.player && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return vidPlayerMove(btn);
   if (S.overlay === 'videos' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) return vidMove(btn);
+  if (S.overlay === 'recap' && btn === 'UP') return topEnter();
   if (S.overlay === 'recap' && ['LEFT', 'RIGHT', 'UP', 'DOWN', 'LB', 'RB'].includes(btn)) return stepSlide(['LEFT', 'UP', 'LB'].includes(btn) ? -1 : 1);
   if (S.overlay === 'picker' && ['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(btn)) {
     const n = S.pick.list.length, cols = 6;

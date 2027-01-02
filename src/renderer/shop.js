@@ -249,6 +249,7 @@ function shopMove(btn) {
   const el = $('#shop');
   const all = [...el.querySelectorAll('[data-k]')];
   const cur = all.find((e) => e.dataset.k === S.shop.k);
+  if (!cur && btn === 'UP') return topEnter();
   if (!cur) { S.shop.k = all[0]?.dataset.k; return shopFocus(); }
   const inRail = (e) => !!e.closest('.bt-rail');
   const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -272,7 +273,7 @@ function shopMove(btn) {
   };
   let next = pick(all.filter((e) => inRail(e) === inRail(cur)));
   if (!next && dx) next = pick(all.filter((e) => inRail(e) !== inRail(cur)));
-  if (!next) return;
+  if (!next) return btn === 'UP' ? topEnter() : undefined; // tout en haut : barre du haut
   S.shop.k = next.dataset.k;
   sfx.move();
   shopFocus();
@@ -472,6 +473,7 @@ function navShop(btn) {
   }
   if (sh.detail) {
     const d = sh.detail;
+    if (btn === 'UP' && d.sec !== 1) return topEnter();
     if (btn === 'DOWN' || btn === 'UP') d.sec = btn === 'DOWN' ? 1 : 0; // vue d'ensemble ↔ détails
     else if (d.sec === 1) d.c = clamp(d.c + (btn === 'LEFT' ? -1 : 1), 0, DETAIL_CARDS.length - 1);
     else d.b = clamp(d.b + (btn === 'LEFT' ? -1 : 1), 0, detailButtons(shopGame(d.id)).length - 1);

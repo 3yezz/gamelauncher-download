@@ -98,7 +98,7 @@ $('#lib-tools').addEventListener('click', (e) => {
 document.addEventListener('click', () => { if (S.drop) { closeDrop(); setZone('games'); } });
 
 // ----- Déplacements dans la bibliothèque (hors grille) -----
-const LIB_ROWS = ['top', 'tools', 'games'];
+const LIB_ROWS = ['tools', 'games'];
 function libStep(d) {
   for (let i = LIB_ROWS.indexOf(S.zone) + d; i >= 0 && i < LIB_ROWS.length; i += d) {
     const z = LIB_ROWS[i], items = z === 'games' ? null : zoneItems(z);
@@ -115,6 +115,7 @@ function applyAccent() {
   if (c) document.documentElement.style.setProperty('--accent', c);
   else document.documentElement.style.removeProperty('--accent');
   saveLook();
+  sendBrowserMenu();
 }
 // console : le fond et la couleur de ce compte sont montrés pendant l'ouverture de sa session (consolelook.js)
 let lookTimer = null;

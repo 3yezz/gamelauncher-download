@@ -125,6 +125,8 @@ contextBridge.exposeInMainWorld('launcher', {
   onFullscreen: (cb) => ipcRenderer.on('window:fullscreen', (_e, on) => cb(on)),
   browserDefault: () => ipcRenderer.invoke('browser:default'),
   browserOpen: () => ipcRenderer.invoke('browser:open'),
+  browserMenu: (menu) => ipcRenderer.send('browser:menu', menu),
+  onGo: (cb) => ipcRenderer.on('launcher:go', (_e, id) => cb(id)),
   hasBattery: () => ipcRenderer.invoke('sys:hasBattery'),
   updateGet: () => ipcRenderer.invoke('update:get'),
   updateCheck: () => ipcRenderer.invoke('update:check'),

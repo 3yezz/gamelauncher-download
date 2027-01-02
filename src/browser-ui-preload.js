@@ -4,7 +4,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 const on = (ch) => (fn) => { const f = (_e, v) => fn(v); ipcRenderer.on(ch, f); return () => ipcRenderer.off(ch, f); };
 contextBridge.exposeInMainWorld('bapi', {
   ready: () => ipcRenderer.invoke('bui:ready'),
-  layout: (h) => ipcRenderer.send('bui:layout', h),
+  layout: (h, left) => ipcRenderer.send('bui:layout', h, left),
+  go: (id) => ipcRenderer.send('bui:go', id),
   kbd: (h, page) => ipcRenderer.send('bui:kbd', h, !!page),
   type: (cmd, text) => ipcRenderer.send('bui:type', cmd, text),
   tab: (cmd, arg) => ipcRenderer.send('bui:tab', cmd, arg),

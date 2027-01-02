@@ -97,7 +97,6 @@ function renderVidRail() {
     ${item('search', 'search', 'Rechercher', view === 'search')}
     ${item('home', 'home', 'Accueil', view === 'home')}
     ${item('all', 'grid', 'Tout', view === 'all')}
-    ${vidCats().filter((c) => c !== 'all').map((c) => item('cat:' + c, 'folder', c, view === c)).join('')}
     <span class="bt-grow"></span>
     ${item('exit', 'back', 'Retour', false)}</nav>`;
 }
@@ -174,7 +173,10 @@ function renderVidHome() {
       <div class="bt-scroll vh-rankrow">${top.map((x, i) => vidRankCard(x, i + 1)).join('')}</div>`;
   }
   for (const c of vidCats().filter((c) => c !== 'all')) {
-    html += `<h3 class="bt-h">${esc(c)}</h3><div class="bt-scroll">${vidViewList(c).slice(0, 30).map((x) => vidCard(x, 'row-' + c)).join('')}</div>`;
+    // catégories : une rangée chacune sur l'accueil ; au-delà de 30 titres, « Tout voir » ouvre la catégorie
+    const list = vidViewList(c);
+    const more = list.length > 30 ? `<button class="vd-card" data-k="cat:${esc(c)}:grp"><span class="vd-cover"><span class="vd-noimg"><b>${esc(I18N.t('Tout voir'))}</b><small>${list.length}</small></span></span><b>${esc(I18N.t('Tout voir'))}</b><small>${esc(c)}</small></button>` : '';
+    html += `<h3 class="bt-h">${esc(c)}</h3><div class="bt-scroll">${list.slice(0, 30).map((x) => vidCard(x, 'row-' + c)).join('')}${more}</div>`;
   }
   return html;
 }
@@ -610,7 +612,6 @@ function vidOpenKey(k) {
     if (r === 'search') return vidSearch();
     if (r === 'home') { S.vid.view = 'home'; S.vid.k = null; sfx.select(); renderVideos(); updateUI(); return; }
     if (r === 'all') { S.vid.view = 'all'; S.vid.k = null; sfx.select(); renderVideos(); updateUI(); return; }
-    if (r.startsWith('cat:')) { S.vid.view = r.slice(4); S.vid.k = null; sfx.select(); renderVideos(); updateUI(); return; }
   }
   if (k.startsWith('cat:') && k.endsWith(':grp')) { const c = k.slice(4, -4); S.vid.view = c; S.vid.k = null; sfx.select(); renderVideos(); updateUI(); return; }
   if (k === 'search') return vidSearch();

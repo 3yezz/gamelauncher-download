@@ -2,8 +2,8 @@
 // ailleurs (jeux, apps, raccourcis) s'ouvrent dans sa fenêtre navigateur ; si le lanceur est déjà ouvert, le lien
 // lui est passé (instance unique) au lieu de lancer une deuxième copie.
 // Fenêtre : interface au style de Game Launcher (renderer/browser : onglets, barre d'adresse, favoris, menu) et une
-// vue par onglet (WebContentsView). En mode bureau, vraie fenêtre (boutons de Windows dans la barre des onglets) ; en
-// mode console, plein écran. Données (favoris, historique, réglages) : <userData>/browser.json.
+// vue par onglet (WebContentsView). En mode bureau, vraie fenêtre (réduire, agrandir et fermer dans la barre des onglets) ; en
+// mode console, ou quand le lanceur est en plein écran : plein écran, sans ces boutons. Données (favoris, historique, réglages) : <userData>/browser.json.
 const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu, clipboard } = require('electron');
 const fs = require('fs');
 const os = require('os');
@@ -30,11 +30,17 @@ const PAGE_SCROLLBAR = `::-webkit-scrollbar{width:12px;height:12px;background:tr
 const TOP = 86; // hauteur de l'interface (onglets + barre d'outils), complétée par la barre de favoris et la recherche
 
 let consoleMode = false;
+// Game Launcher ouvert dans ce processus : { full(): plein écran ?, go(id): va à cette page }, et son menu de gauche
+// ({ items: [{ id, icon, label, sep }], accent }), repris dans le navigateur. null : navigateur ouvert seul.
+let launcher = null;
+let menu = null;
+const launcherFull = () => consoleMode || !!launcher?.full();
 let bw = null;              // fenêtre du navigateur
 let tabs = [];              // { id, view, title, url, favicon, loading, audible, zoom }
 let active = null;
 let seq = 0;
 let top = TOP;
+let left = 0; // largeur du menu de gauche
 let kbH = 0; // hauteur du clavier à l'écran (manette), en bas de la fenêtre
 let overlay = false;        // menu ou panneau ouvert : la page est cachée (capture affichée derrière)
 let htmlFull = false;       // vidéo en plein écran dans la page
@@ -78,7 +84,7 @@ const homeUrl = () => (isWeb(load().settings.home) ? load().settings.home : NEWT
 function state() {
   const d = load();
   return {
-    consoleMode, active, overlay,
+    consoleMode, active, overlay, menu,
     tabs: tabs.map((t) => {
       const wc = t.view?.webContents;
       return { id: t.id, title: t.title, url: t.url, favicon: t.favicon, loading: t.loading, audible: t.audible, muted: !!wc?.isAudioMuted(),
@@ -105,7 +111,7 @@ function layout() {
     if (!t.view) continue;
     const show = t.id === active && !overlay && t.url !== NEWTAB;
     t.view.setVisible(show);
-    if (show) t.view.setBounds(htmlFull ? { x: 0, y: 0, width: w, height: h } : { x: 0, y: top, width: w, height: Math.max(0, h - top - kbH) });
+    if (show) t.view.setBounds(htmlFull ? { x: 0, y: 0, width: w, height: h } : { x: left, y: top, width: Math.max(0, w - left), height: Math.max(0, h - top - kbH) });
   }
 }
 
@@ -300,18 +306,21 @@ function watchDownloads() {
 
 function createWindow() {
   load();
+  const full = launcherFull(); // lanceur en plein écran : le navigateur aussi, sans bouton de fermeture
   watchDownloads();
   bw = new BrowserWindow({
     width: 1360, height: 860, minWidth: 560, minHeight: 360, show: false, backgroundColor: '#12141b', title: 'Game Launcher',
     icon: path.join(__dirname, 'renderer', 'icons', 'app.png'),
-    ...(consoleMode ? { fullscreen: true, frame: false } : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#12141b', symbolColor: '#ffffff', height: 40 } }),
+    fullscreen: full,
+    // pas de titleBarOverlay : Windows garde ces boutons (dont la croix) en plein écran ; l'interface dessine les siens
+    ...(consoleMode ? { frame: false } : { titleBarStyle: 'hidden' }),
     webPreferences: { preload: path.join(__dirname, 'browser-ui-preload.js'), contextIsolation: true, sandbox: false },
   });
   bw.setMenu(null);
   bw.webContents.on('before-input-event', (e, i) => { if (shortcut(i)) e.preventDefault(); });
   bw.on('resize', layout);
   for (const ev of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) bw.on(ev, () => { layout(); push(); });
-  bw.once('ready-to-show', () => { if (!consoleMode) bw.maximize(); bw.show(); });
+  bw.once('ready-to-show', () => { if (!full) bw.maximize(); bw.show(); });
   bw.on('closed', () => {
     bw = null; tabs = []; active = null; overlay = false; htmlFull = false; uiReady = false;
     BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.isVisible())?.focus(); // retour au lanceur
@@ -323,6 +332,7 @@ function openBrowser(url) {
   if (url != null && !isWeb(url)) return;
   if (bw && !bw.isDestroyed()) {
     if (bw.isMinimized()) bw.restore();
+    if (launcher && bw.isFullScreen() !== launcherFull()) bw.setFullScreen(launcherFull());
     bw.show();
     bw.focus();
     if (!url) return;
@@ -348,7 +358,7 @@ ipcMain.handle('bui:ready', (e) => {
   }
   return state();
 });
-ipcMain.on('bui:layout', (e, h) => { if (!fromUi(e)) return; top = Math.max(0, Math.min(400, Math.round(Number(h) || TOP))); layout(); });
+ipcMain.on('bui:layout', (e, h, x) => { if (!fromUi(e)) return; left = Math.max(0, Math.min(200, Math.round(Number(x) || 0))); top = Math.max(0, Math.min(400, Math.round(Number(h) || TOP))); layout(); });
 ipcMain.on('bui:tab', (e, cmd, arg) => {
   if (!fromUi(e)) return;
   const t = cur();
@@ -446,9 +456,21 @@ ipcMain.on('bui:download', (e, cmd, id) => {
   else if (cmd === 'pause') { if (d.item?.isPaused()) d.item.resume(); else d.item?.pause(); }
   push();
 });
+// menu de gauche : retour à Game Launcher, sur la page choisie. Les onglets restent ouverts ; en plein écran la fenêtre
+// est cachée (le lanceur n'a pas de barre des tâches) et ses vidéos mises en pause.
+ipcMain.on('bui:go', (e, id) => {
+  if (!fromUi(e) || !launcher || !menu?.items.some((m) => m.id === id)) return;
+  if (bw.isFullScreen()) {
+    for (const t of tabs) for (const f of t.view?.webContents.mainFrame.framesInSubtree || []) f.executeJavaScript("document.querySelectorAll('video,audio').forEach((m) => m.pause())").catch(() => {});
+    bw.hide();
+  }
+  launcher.go(id);
+});
 ipcMain.on('bui:window', (e, cmd) => {
   if (!fromUi(e)) return;
   if (cmd === 'close') bw.close();
+  else if (cmd === 'min') bw.minimize();
+  else if (cmd === 'max') { if (bw.isMaximized()) bw.unmaximize(); else bw.maximize(); }
   else if (cmd === 'fullscreen' && !consoleMode) bw.setFullScreen(!bw.isFullScreen());
 });
 
@@ -467,7 +489,7 @@ ipcMain.on('browser:pad', (e, cmd) => {
   const t = fromPage(e);
   if (!t || !bw) return;
   if (cmd === 'next' || cmd === 'prev') { if (tabs.length > 1) { const n = tabs.indexOf(t) + (cmd === 'next' ? 1 : -1); activate(tabs[(n + tabs.length) % tabs.length].id); } }
-  else if (['menu', 'omnibox', 'newtab'].includes(cmd) || /^keyboard:(text|password|email|url|number)$/.test(cmd)) {
+  else if (['menu', 'omnibox', 'newtab', 'side'].includes(cmd) || /^keyboard:(text|password|email|url|number)$/.test(cmd)) {
     if (t.id !== active) return;
     bw.webContents.focus();
     bw.webContents.send('bui:cmd', 'pad:' + cmd); // vient de la manette : l'interface passe en mode manette
@@ -511,5 +533,7 @@ function registerBrowser() {
 }
 const openDefaultSettings = () => shell.openExternal('ms-settings:defaultapps?registeredAppUser=Game%20Launcher');
 const setConsoleMode = (on) => { consoleMode = !!on; };
+const setLauncher = (l) => { launcher = l; };
+const setMenu = (m) => { menu = m; push(); };
 
-module.exports = { urlFrom, openBrowser, registerBrowser, openDefaultSettings, setConsoleMode, isWeb };
+module.exports = { urlFrom, openBrowser, registerBrowser, openDefaultSettings, setConsoleMode, setLauncher, setMenu, isWeb };

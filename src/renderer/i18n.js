@@ -271,6 +271,8 @@
 "Écrire":["Type","Escribir"],
 "Résultats":["Results","Resultados"],
 "Revenir aux jeux":["Back to games","Volver a los juegos"],
+"Tout voir":["See all","Ver todo"],
+"Revenir à la page":["Back to the page","Volver a la página"],
 "Catégorie":["Category","Categoría"],
 "Paramètres":["Settings","Ajustes"],
 "Installer sur la console":["Install on the console","Instalar en la consola"],

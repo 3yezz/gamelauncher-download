@@ -2711,6 +2711,15 @@ app.on('second-instance', (_e, argv) => {
 });
 ipcMain.handle('browser:default', () => browser.openDefaultSettings());
 ipcMain.handle('browser:open', (event) => { if (fromWin(event)) browser.openBrowser(); });
+// menu de gauche du lanceur, repris dans le navigateur
+ipcMain.on('browser:menu', (event, m) => {
+  if (!fromWin(event) || !Array.isArray(m?.items)) return;
+  browser.setMenu({ accent: /^#[0-9a-f]{6}$/i.test(m.accent || '') ? m.accent : null, items: m.items.slice(0, 40).map((x) => ({ id: String(x.id), icon: String(x.icon), label: String(x.label), sep: !!x.sep })) });
+});
+browser.setLauncher({
+  full: () => !!win && !win.isDestroyed() && win.isFullScreen(),
+  go: (id) => { showLauncher(); send('launcher:go', id); },
+});
 // Batterie présente ? (le niveau vient de navigator.getBattery, qui ne distingue pas un PC fixe d'un portable chargé)
 ipcMain.handle('sys:hasBattery', () => new Promise((res) => {
   if (process.platform === 'darwin') return execFile('pmset', ['-g', 'batt'], (e, out) => res(!e && /InternalBattery/.test(out)));
@@ -2820,6 +2829,7 @@ app.whenReady().then(() => {
   createWindow();
   if (settingsOnly) return;
   checkUpdates();
+  shop.register(() => require('electron').net.isOnline()); // liste des appareils du serveur
   updateConsoleCard(); // gamertag ou image du joueur changés depuis la dernière fois
   // lien Cloud Gaming passé en argument : ouvert dans la fenêtre Cloud une fois le lanceur affiché
   const link = process.argv.map(cloudLinkFrom).find(Boolean);
